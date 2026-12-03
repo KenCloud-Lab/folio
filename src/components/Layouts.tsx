@@ -25,16 +25,6 @@ import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { Avatar, Badge, IconButton, useToast } from './ui'
 
-function SiteLogo({ compact = false }: { compact?: boolean }) {
-  const { t } = useI18n()
-  return (
-    <Link to="/" className="reader-logo" aria-label={`${t('app.name')} — ${t('app.tagline')}`} title={`${t('app.name')} — ${t('app.tagline')}`}>
-      <span className={compact ? 'reader-logo__compact' : 'reader-logo__full'}>{compact ? t('app.name').slice(0, 1) : t('app.name')}</span>
-      <span className="reader-logo__dot">.</span>
-    </Link>
-  )
-}
-
 function StudioLogo() {
   const { t } = useI18n()
   return (
@@ -43,19 +33,6 @@ function StudioLogo() {
       <span className="logo__dot">.</span>
       <span className="logo__suffix">studio</span>
     </Link>
-  )
-}
-
-function SiteFooter() {
-  const { t } = useI18n()
-  return (
-    <footer className="site-footer">
-      <div className="site-footer__inner">
-        <span className="site-footer__name">{t('app.name')}</span>
-        <span className="site-footer__tagline">{t('app.tagline')}</span>
-        <span className="site-footer__motto">{t('app.motto')}</span>
-      </div>
-    </footer>
   )
 }
 
@@ -78,9 +55,9 @@ function ReaderSidebar() {
   const { toast } = useToast()
   const navigate = useNavigate()
   const unread = db.notifications.filter((notification) => notification.userId === currentUser.id && !notification.read).length
+  const profilePath = `/publishers/${currentUser.username}`
   const dark = db.preferences.theme === 'dark' ||
     (db.preferences.theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  const profilePath = `/publishers/${currentUser.username}`
 
   const startPublishing = () => {
     toast(t('sidebar.publishHint'), 'info')
@@ -89,10 +66,10 @@ function ReaderSidebar() {
 
   return (
     <aside className="reader-sidebar" aria-label={t('nav.readerSpace')}>
-      <div className="reader-sidebar__logo">
-        <SiteLogo />
-        <SiteLogo compact />
-        <p className="reader-sidebar__tagline">{t('app.tagline')}</p>
+      <div className="reader-sidebar__profile">
+        <Link to={profilePath} className="reader-sidebar__avatar" title={currentUser.name} aria-label={t('nav.profile')}>
+          <img src={currentUser.avatar} alt="" />
+        </Link>
       </div>
 
       <nav className="reader-nav">
@@ -111,6 +88,15 @@ function ReaderSidebar() {
             </NavLink>
           )
         })}
+        <NavLink
+          to="/notifications"
+          className={({ isActive }) => `reader-nav__link ${isActive ? 'reader-nav__link--active' : ''}`}
+          title={t('nav.notifications')}
+        >
+          <Bell size={18} />
+          <span className="reader-nav__label">{t('nav.notifications')}</span>
+          {unread > 0 ? <span className="reader-nav__badge">{unread > 9 ? '9+' : unread}</span> : null}
+        </NavLink>
         <div className="reader-nav__divider" />
         {secondaryNav.map((item) => {
           const Icon = item.icon
@@ -134,26 +120,13 @@ function ReaderSidebar() {
         <span className="reader-nav__label">{t('sidebar.newRepository')}</span>
       </button>
 
-      <div className="reader-sidebar__bottom">
-        <div className="reader-utils">
-          <Link to="/notifications" className="reader-util" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
-            <Bell size={17} />
-            {unread > 0 ? <span className="reader-util__badge">{unread > 9 ? '9+' : unread}</span> : null}
-          </Link>
-          <button type="button" className="reader-util" onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} aria-label={t('settings.language')} title={t('settings.language')}>
-            <Translate size={17} />
-          </button>
-          <button type="button" className="reader-util" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t('settings.theme')} title={t('settings.theme')}>
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-        </div>
-        <Link to={profilePath} className="reader-me" title={currentUser.name}>
-          <Avatar src={currentUser.avatar} name={currentUser.name} size="sm" />
-          <span className="reader-me__copy">
-            <strong>{currentUser.name}</strong>
-            <small>@{currentUser.username}</small>
-          </span>
-        </Link>
+      <div className="reader-sidebar__fallback">
+        <button type="button" onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} title={t('settings.language')} aria-label={t('settings.language')}>
+          <Translate size={16} />
+        </button>
+        <button type="button" onClick={() => setTheme(dark ? 'light' : 'dark')} title={t('settings.theme')} aria-label={t('settings.theme')}>
+          {dark ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
       </div>
     </aside>
   )
@@ -245,7 +218,6 @@ export function ReaderLayout() {
         <main className="page page--reader">
           <Outlet />
         </main>
-        <SiteFooter />
       </div>
       <ReaderBottomNav onMore={() => setMoreOpen(true)} />
       <ReaderMoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />

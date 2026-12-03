@@ -1461,3 +1461,132 @@ a { color: inherit; }
   .bfeed-page { grid-template-columns: minmax(0, 620px); justify-content: center; }
 }
 .reader-shell--repo .page--reader { max-width: 1240px; }
+
+/* =========================================================
+   Sidebar avatar, Bluesky feed tabs, boxed context rail
+   ========================================================= */
+.reader-sidebar__profile { padding: 0 10px 18px; }
+.reader-sidebar__avatar { display: inline-flex; }
+.reader-sidebar__avatar img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  object-fit: cover;
+}
+.reader-sidebar__avatar:hover img { border-color: var(--color-accent); }
+.reader-nav__link { position: relative; }
+.reader-nav__badge {
+  margin-left: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: 9px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bfeed-head { padding-right: 0; }
+.bfeed-tabs { flex: 1; display: flex; }
+.bfeed-tabs__item {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 8px 12px;
+  margin-bottom: -1px;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  border-bottom: 2px solid transparent;
+}
+.bfeed-tabs__item:hover { background: var(--color-surface-secondary); color: var(--color-text-primary); }
+.bfeed-tabs__item--active { color: var(--color-text-primary); font-weight: 600; border-bottom-color: var(--color-accent); }
+.bfeed-head__right { display: flex; align-items: center; padding-left: 10px; }
+.bfeed-filter > summary { height: 28px; }
+.bfeed-meta-line { padding: 8px 0; font-size: 10px; color: var(--color-text-tertiary); border-bottom: 1px solid var(--color-border); }
+
+/* Third panel: vertical separator + rounded card */
+.bfeed-rail {
+  position: sticky;
+  top: 32px;
+  height: calc(100vh - 64px);
+  display: flex;
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--color-border);
+}
+.bfeed-rail__card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-secondary);
+}
+.bfeed-rail__card .bfeed-search { background: var(--color-surface); }
+.bfeed-rail__card .bfeed-search:focus-within { border-color: var(--color-accent); }
+.bfeed-rail__footer { margin-top: auto; padding-top: 4px; }
+.bfeed-rail__utils { display: flex; gap: 6px; }
+.bfeed-rail__utils button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+.bfeed-rail__utils button:hover { color: var(--color-accent); border-color: var(--color-accent); }
+.bfeed-rail__rule { height: 1px; background: var(--color-border); margin: 14px 0 12px; }
+.bfeed-rail__brand strong { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.09em; }
+[lang='zh-CN'] .bfeed-rail__brand strong { letter-spacing: 0.12em; }
+.bfeed-rail__brand p { margin-top: 3px; font-size: 9.5px; line-height: 1.5; color: var(--color-text-tertiary); }
+.bfeed-rail__note { font-size: 9px; line-height: 1.5; color: var(--color-text-tertiary); border-top: 1px solid var(--color-border); padding-top: 10px; }
+
+@media (max-width: 1360px) {
+  .reader-sidebar__profile { padding: 0 0 14px; }
+  .reader-sidebar__avatar img { width: 34px; height: 34px; }
+  .reader-nav__badge { position: absolute; top: 4px; right: 5px; min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; }
+}
+@media (max-width: 820px) {
+  .bfeed-head__right { padding-left: 6px; }
+  .bfeed-tabs__item { padding: 12px 6px 10px; font-size: 12.5px; }
+}
+
+@media (max-width: 1100px) {
+  .bfeed-rail { display: none; }
+}
+
+/* Tablet fallback: the right rail (and its language/theme row) is hidden. */
+.reader-sidebar__fallback { display: none; }
+@media (min-width: 821px) and (max-width: 1180px) {
+  .reader-sidebar__fallback { display: flex; gap: 2px; margin: 10px auto 0; }
+  .reader-sidebar__fallback button { width: 30px; height: 28px; border: none; border-radius: 5px; background: transparent; color: var(--color-text-tertiary); display: inline-flex; align-items: center; justify-content: center; }
+  .reader-sidebar__fallback button:hover { background: var(--color-surface-secondary); color: var(--color-text-primary); }
+}
+
+@media (max-width: 1180px) {
+  .bfeed-page { grid-template-columns: minmax(0, 620px); justify-content: start; }
+  .bfeed-rail { display: none; }
+}
+@media (max-width: 820px) {
+  .bfeed-page { grid-template-columns: minmax(0, 620px); justify-content: center; }
+}
+
+/* Keep the rail footer (language/theme + brand) pinned to the panel bottom. */
+.bfeed-rail__card { overflow: hidden; }
+.bfeed-rail__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+.bfeed-rail__footer { flex: 0 0 auto; margin-top: 0; padding-top: 12px; }

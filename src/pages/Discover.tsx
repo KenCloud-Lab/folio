@@ -10,9 +10,11 @@ import {
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { FeedItem } from '../components/FeedItem'
+import { FeedTabs } from '../components/FeedTabs'
+import { RailFooter } from '../components/RailFooter'
 import { EmptyState, useToast } from '../components/ui'
 
-type FeedTab = 'recommended' | 'popular' | 'latest'
+type FeedSort = 'recommended' | 'popular' | 'latest'
 type AccessFilter = 'all' | 'free' | 'paid'
 
 export function DiscoverPage() {
@@ -26,7 +28,7 @@ export function DiscoverPage() {
   const { t, formatNumber } = useI18n()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<FeedTab>('recommended')
+  const [sort, setSort] = useState<FeedSort>('recommended')
   const [topic, setTopic] = useState('')
   const [access, setAccess] = useState<AccessFilter>('all')
   const [query, setQuery] = useState('')
@@ -46,11 +48,11 @@ export function DiscoverPage() {
       (access === 'all' || repository.accessModel === access) &&
       (!topic || repository.topics.includes(topic)),
     )
-    if (tab === 'popular') list = [...list].sort((a, b) => b.subscriberCount - a.subscriberCount)
-    else if (tab === 'latest') list = [...list].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    if (sort === 'popular') list = [...list].sort((a, b) => b.subscriberCount - a.subscriberCount)
+    else if (sort === 'latest') list = [...list].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
     else list = [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.stats.readers - a.stats.readers)
     return list
-  }, [publicRepos, access, topic, tab])
+  }, [publicRepos, access, topic, sort])
 
   const publishers = db.users.filter((user) => user.role !== 'reader' && user.id !== currentUser.id)
   const popularPublishers = publishers
@@ -78,71 +80,71 @@ export function DiscoverPage() {
     if (value) navigate(`/search?q=${encodeURIComponent(value)}`)
   }
 
+  const filter = (
+    <details className="bfeed-filter">
+      <summary>
+        <FunnelSimple size={14} />
+        {t('feed.filter')}
+        {access !== 'all' || topic ? <span className="bfeed-filter__dot" /> : null}
+      </summary>
+      <div className="bfeed-filter__panel">
+        <span className="bfeed-filter__label">{t('feed.sort')}</span>
+        <div className="bfeed-filter__options">
+          {(['recommended', 'popular', 'latest'] as FeedSort[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={sort === value ? 'is-active' : ''}
+              onClick={(event) => {
+                setSort(value)
+                closeFilter(event.currentTarget)
+              }}
+            >
+              {value === 'recommended' ? t('discover.tabRecommended') : value === 'popular' ? t('discover.tabPopular') : t('discover.tabLatest')}
+            </button>
+          ))}
+        </div>
+        <span className="bfeed-filter__label">{t('feed.access')}</span>
+        <div className="bfeed-filter__options">
+          {(['all', 'free', 'paid'] as AccessFilter[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={access === value ? 'is-active' : ''}
+              onClick={(event) => {
+                setAccess(value)
+                closeFilter(event.currentTarget)
+              }}
+            >
+              {value === 'all' ? t('common.all') : value === 'free' ? t('common.free') : t('common.paid')}
+            </button>
+          ))}
+        </div>
+        <span className="bfeed-filter__label">{t('feed.topics')}</span>
+        <div className="bfeed-filter__topics">
+          {topics.slice(0, 8).map(([item, count]) => (
+            <button
+              key={item}
+              type="button"
+              className={topic === item ? 'is-active' : ''}
+              onClick={(event) => {
+                setTopic(topic === item ? '' : item)
+                closeFilter(event.currentTarget)
+              }}
+            >
+              {item}
+              <span>{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </details>
+  )
+
   return (
     <div className="bfeed-page">
       <main className="bfeed-main">
-        <div className="bfeed-head">
-          <div className="bfeed-tabs" role="tablist" aria-label={t('discover.feedTabs')}>
-            {([
-              ['recommended', t('discover.tabRecommended')],
-              ['popular', t('discover.tabPopular')],
-              ['latest', t('discover.tabLatest')],
-            ] as Array<[FeedTab, string]>).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                className={`bfeed-tabs__item ${tab === id ? 'bfeed-tabs__item--active' : ''}`}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <details className="bfeed-filter">
-            <summary>
-              <FunnelSimple size={14} />
-              {t('feed.filter')}
-              {access !== 'all' || topic ? <span className="bfeed-filter__dot" /> : null}
-            </summary>
-            <div className="bfeed-filter__panel">
-              <span className="bfeed-filter__label">{t('feed.access')}</span>
-              <div className="bfeed-filter__options">
-                {(['all', 'free', 'paid'] as AccessFilter[]).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={access === value ? 'is-active' : ''}
-                    onClick={(event) => {
-                      setAccess(value)
-                      closeFilter(event.currentTarget)
-                    }}
-                  >
-                    {value === 'all' ? t('common.all') : value === 'free' ? t('common.free') : t('common.paid')}
-                  </button>
-                ))}
-              </div>
-              <span className="bfeed-filter__label">{t('feed.topics')}</span>
-              <div className="bfeed-filter__topics">
-                {topics.slice(0, 8).map(([item, count]) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className={topic === item ? 'is-active' : ''}
-                    onClick={(event) => {
-                      setTopic(topic === item ? '' : item)
-                      closeFilter(event.currentTarget)
-                    }}
-                  >
-                    {item}
-                    <span>{count}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </details>
-        </div>
+        <FeedTabs right={filter} />
 
         {topic ? (
           <div className="bfeed-topic-line">
@@ -165,7 +167,7 @@ export function DiscoverPage() {
             title={t('discover.noResults')}
             body={t('discover.noResultsBody')}
             action={
-              <button type="button" className="button button--secondary button--sm" onClick={() => { setTopic(''); setAccess('all'); setTab('recommended') }}>
+              <button type="button" className="button button--secondary button--sm" onClick={() => { setTopic(''); setAccess('all'); setSort('recommended') }}>
                 {t('discover.resetFilters')}
               </button>
             }
@@ -174,71 +176,75 @@ export function DiscoverPage() {
       </main>
 
       <aside className="bfeed-rail" aria-label={t('discover.trendingTopics')}>
-        <form className="bfeed-search" onSubmit={submitSearch} role="search">
-          <MagnifyingGlass size={14} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('feed.searchPlaceholder')}
-            aria-label={t('feed.searchPlaceholder')}
-          />
-        </form>
+        <div className="bfeed-rail__card">
+          <div className="bfeed-rail__body">
+          <form className="bfeed-search" onSubmit={submitSearch} role="search">
+            <MagnifyingGlass size={14} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('feed.searchPlaceholder')}
+              aria-label={t('feed.searchPlaceholder')}
+            />
+          </form>
 
-        <section className="bfeed-rail__block">
-          <h3>{t('discover.trendingTopics')}</h3>
-          <div className="bfeed-rail__topics">
-            {topics.slice(0, 6).map(([item, count]) => (
-              <button key={item} type="button" onClick={() => setTopic(item)} className={topic === item ? 'is-active' : ''}>
-                <span className="bfeed-rail__hash">#</span>
-                <span className="bfeed-rail__name">{item}</span>
-                <span className="bfeed-rail__count">{count}</span>
-              </button>
-            ))}
-          </div>
-        </section>
+          <section className="bfeed-rail__block">
+            <h3>{t('discover.trendingTopics')}</h3>
+            <div className="bfeed-rail__topics">
+              {topics.slice(0, 6).map(([item, count]) => (
+                <button key={item} type="button" onClick={() => setTopic(item)} className={topic === item ? 'is-active' : ''}>
+                  <span className="bfeed-rail__hash">#</span>
+                  <span className="bfeed-rail__name">{item}</span>
+                  <span className="bfeed-rail__count">{count}</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
-        <section className="bfeed-rail__block">
-          <h3>{t('discover.popularPublishers')}</h3>
-          <div className="bfeed-rail__people">
-            {popularPublishers.map(({ publisher, followers }) => {
-              const following = followingPublisherIds.includes(publisher.id)
-              return (
-                <div className="bfeed-person" key={publisher.id}>
-                  <Link to={`/publishers/${publisher.username}`} className="bfeed-person__main">
-                    <img src={publisher.avatar} alt="" />
-                    <span>
-                      <strong>{publisher.name}</strong>
-                      <small>{t('common.followers', { count: formatNumber(followers) })}</small>
-                    </span>
-                  </Link>
-                  <button
-                    type="button"
-                    className={`bfeed-follow ${following ? 'bfeed-follow--on' : ''}`}
-                    onClick={() => toggleFollow(publisher.id, publisher.name)}
-                    aria-label={following ? t('publisher.following') : t('publisher.follow')}
-                    title={following ? t('publisher.following') : t('publisher.follow')}
-                  >
-                    {following ? <Check size={12} /> : <Plus size={12} />}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        </section>
+          <section className="bfeed-rail__block">
+            <h3>{t('discover.popularPublishers')}</h3>
+            <div className="bfeed-rail__people">
+              {popularPublishers.map(({ publisher, followers }) => {
+                const following = followingPublisherIds.includes(publisher.id)
+                return (
+                  <div className="bfeed-person" key={publisher.id}>
+                    <Link to={`/publishers/${publisher.username}`} className="bfeed-person__main">
+                      <img src={publisher.avatar} alt="" />
+                      <span>
+                        <strong>{publisher.name}</strong>
+                        <small>{t('common.followers', { count: formatNumber(followers) })}</small>
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      className={`bfeed-follow ${following ? 'bfeed-follow--on' : ''}`}
+                      onClick={() => toggleFollow(publisher.id, publisher.name)}
+                      aria-label={following ? t('publisher.following') : t('publisher.follow')}
+                      title={following ? t('publisher.following') : t('publisher.follow')}
+                    >
+                      {following ? <Check size={12} /> : <Plus size={12} />}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
 
-        <section className="bfeed-rail__block">
-          <h3>{t('discover.popularRepositories')}</h3>
-          <div className="bfeed-rail__repos">
-            {popularRepos.map((repository) => (
-              <Link to={`/r/${repository.slug}`} key={repository.id} className="bfeed-rail__repo">
-                <span className="bfeed-rail__repo-name">{repository.name}</span>
-                <span className="bfeed-rail__repo-meta">{userById(repository.publisherId)?.name}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+          <section className="bfeed-rail__block">
+            <h3>{t('discover.popularRepositories')}</h3>
+            <div className="bfeed-rail__repos">
+              {popularRepos.map((repository) => (
+                <Link to={`/r/${repository.slug}`} key={repository.id} className="bfeed-rail__repo">
+                  <span className="bfeed-rail__repo-name">{repository.name}</span>
+                  <span className="bfeed-rail__repo-meta">{userById(repository.publisherId)?.name}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
 
-        <p className="bfeed-rail__note">{t('discover.footerNote')}</p>
+                    </div>
+          <RailFooter />
+        </div>
       </aside>
     </div>
   )

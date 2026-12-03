@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Plus, RssSimple } from '@phosphor-icons/react'
+import { Plus, RssSimple } from '@phosphor-icons/react'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { FeedItem } from '../components/FeedItem'
+import { FeedTabs } from '../components/FeedTabs'
+import { RailFooter } from '../components/RailFooter'
 import { EmptyState, buttonStyles, useToast } from '../components/ui'
 
 export function FollowingPage() {
@@ -56,18 +58,10 @@ export function FollowingPage() {
   return (
     <div className="bfeed-page">
       <main className="bfeed-main">
-        <div className="bfeed-head bfeed-head--following">
-          <div>
-            <h1 className="bfeed-head__title">{t('following.title')}</h1>
-            <p className="bfeed-head__meta">
-              {t('feed.followingMeta', { publishers: followingPublishers.length, repos: feed.length })}
-            </p>
-          </div>
-          <Link to="/" className="bfeed-head__link">
-            {t('nav.discover')}
-            <ArrowRight size={13} />
-          </Link>
-        </div>
+        <FeedTabs />
+        <p className="bfeed-meta-line">
+          {t('feed.followingMeta', { publishers: followingPublishers.length, repos: feed.length })}
+        </p>
 
         {feed.length ? (
           <div className="bfeed-list">
@@ -86,6 +80,8 @@ export function FollowingPage() {
       </main>
 
       <aside className="bfeed-rail">
+        <div className="bfeed-rail__card">
+          <div className="bfeed-rail__body">
         {suggestedPublishers.length ? (
           <section className="bfeed-rail__block">
             <h3>{t('feed.suggestedPublishers')}</h3>
@@ -156,6 +152,9 @@ export function FollowingPage() {
         ) : null}
 
         <p className="bfeed-rail__note">{t('feed.followingNote')}</p>
+                  </div>
+          <RailFooter />
+        </div>
       </aside>
     </div>
   )

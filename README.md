@@ -44,11 +44,14 @@ feed, and a 340px context rail. There is no top navigation. The repository detai
 left sidebar entirely so the document can use the full width.
 
 - The centered shell keeps the sidebar next to the feed instead of pinning it to the browser edge.
-- The left sidebar holds Discover, Following, Search, Subscriptions, then Creator Studio, Profile
-  and Settings, a New repository entry, notifications/language/theme utilities, and the account.
-- **Discover** uses three tabs (Recommended, Popular, Latest), a lightweight filter menu for access
-  and topics, and a context rail with search, trending topics, popular publishers, and popular
-  repositories.
+- The left sidebar starts with the current user's avatar, then Discover, Following, Search,
+  Subscriptions and Notifications, followed by Creator Studio, Profile, Settings and a New
+  repository entry.
+- The feed header has the two Bluesky-style tabs, Discover and Following. Recommended, Popular and
+  Latest live inside the lightweight filter menu as sort options.
+- The right panel is a rounded, bordered card: search, trending topics, popular publishers and
+  popular repositories, with language/theme above a divider and the XINYUJI wordmark + tagline at
+  the bottom.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
   update time. It is deliberately separate from the subscription library. Its rail suggests
   publishers and repositories instead of repeating the Discover charts.

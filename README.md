@@ -38,11 +38,14 @@ contextual side panel.
 - Repository header: `owner / repository-name`, description, topics, default branch, commits,
   subscribers, free/paid, free boundary, subscribe / share / more.
 - Tabs: README, Files, Commits, About.
+- The content and side panel align to the tab divider: content starts at its left edge,
+  the panel ends at its right edge (the panel block, not its text).
 - One sticky side panel whose content follows the current view:
   - README → an "On this page" outline generated from the README headings, with scroll-spy.
   - Files → the file tree (branch selector, expandable directories, lock icons for subscriber-only
-    files). Choosing a markdown file swaps the panel for that file's outline and a "Back to files"
-    link; choosing any other file keeps the tree.
+    files). Choosing a markdown file swaps the panel for that file's outline, with an inline
+    `On this page / Back to files` link; the directory in the file header also returns to the tree.
+    Choosing any other file keeps the tree.
   - Commits and About → no panel; they use the full content width, with commit filters in the
     content header.
 - README renders as technical documentation: 820px measure, compact headings, tables, code blocks

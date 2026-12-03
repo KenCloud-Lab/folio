@@ -284,13 +284,17 @@ export function RepositoryReaderView({
     return (
       <div className={railKind === 'file-toc' ? 'repo-file-toc' : ''}>
         <div className="repo-rail__head">
-          <span className="repo-toc__title">{t('reader.onThisPage')}</span>
-          {railKind === 'file-toc' && selectedFile ? (
-            <button type="button" className="repo-file-toc__back" onClick={() => setForceTree(true)}>
-              <Folder size={12} />
-              {t('reader.backToFiles')}
-            </button>
-          ) : null}
+          {railKind === 'file-toc' ? (
+            <>
+              <span className="repo-toc__title">{t('reader.onThisPage')}</span>
+              <span className="repo-rail__sep">/</span>
+              <button type="button" className="repo-rail__back" onClick={() => setForceTree(true)}>
+                {t('reader.backToFiles')}
+              </button>
+            </>
+          ) : (
+            <span className="repo-toc__title">{t('reader.onThisPage')}</span>
+          )}
         </div>
         {railKind === 'file-toc' && selectedFile ? (
           <span className="repo-file-toc__file">{selectedFile.path}</span>
@@ -466,6 +470,7 @@ export function RepositoryReaderView({
                 onSubscribe={handleSubscribe}
                 previewMode={previewMode}
                 onOpenReadme={() => selectTab('readme')}
+                onBackToTree={() => setForceTree(true)}
               />
             ) : null}
             {tab === 'commits' ? (
@@ -503,7 +508,14 @@ export function RepositoryReaderView({
           <div className={`drawer__panel ${railKind === 'tree' ? 'drawer__panel--left' : ''}`}>
             <div className="drawer__head">
               <strong>{railKind === 'tree' ? t('reader.filesTree') : t('reader.onThisPage')}</strong>
-              <button type="button" onClick={() => setPanelOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
+              <span className="drawer__head-actions">
+                {railKind === 'file-toc' ? (
+                  <button type="button" className="drawer__back" onClick={() => setForceTree(true)}>
+                    {t('reader.backToFiles')}
+                  </button>
+                ) : null}
+                <button type="button" onClick={() => setPanelOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
+              </span>
             </div>
             {renderRail()}
           </div>
@@ -713,6 +725,7 @@ function FileView({
   onSubscribe,
   previewMode,
   onOpenReadme,
+  onBackToTree,
 }: {
   repository: Repository
   file?: RepositoryFile
@@ -722,6 +735,7 @@ function FileView({
   onSubscribe: () => void
   previewMode: boolean
   onOpenReadme: () => void
+  onBackToTree: () => void
 }) {
   const { t, formatDate } = useI18n()
   if (!file) {
@@ -739,12 +753,26 @@ function FileView({
     <article className="file-view">
       <div className="file-view__head">
         <div className="file-view__path">
-          {file.path.split('/').map((part, index, array) => (
-            <span key={`${part}-${index}`}>
-              {part}
-              {index < array.length - 1 ? <CaretRight size={10} /> : null}
-            </span>
-          ))}
+          {file.path.split('/').map((part, index, array) => {
+            const isFile = index === array.length - 1
+            return (
+              <span key={`${part}-${index}`}>
+                {isFile ? (
+                  <span className="file-view__path-file">{part}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="file-view__path-dir"
+                    onClick={onBackToTree}
+                    title={t('reader.backToFiles')}
+                  >
+                    {part}
+                  </button>
+                )}
+                {!isFile ? <CaretRight size={10} /> : null}
+              </span>
+            )
+          })}
         </div>
         <div className="file-view__meta">
           <span><GitBranch size={12} />{branch?.name}</span>

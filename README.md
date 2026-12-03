@@ -1,12 +1,13 @@
-# Folio — Repository Publishing & Subscription Network
+# Folio — Repository Subscription
 
-A complete front-end prototype of a publishing platform for Git-native knowledge.
-Repositories are the publication: readers discover, read, bookmark, and subscribe;
-creators set free/paid boundaries, pricing, and watch mock subscribers and earnings.
+A complete front-end prototype of a repository subscription platform. Repository is
+the only subscription object: readers discover repositories, read the free history,
+and subscribe to newer versions; creators set the free boundary and pricing, then
+watch mock subscribers and earnings.
 
 **Everything runs locally with mock data.** No Git remote, backend, analytics tracker,
 or payment provider is connected. State is persisted in `localStorage` under
-`folio.mock-database.v1`.
+`folio.mock-database.v2`.
 
 ## Run
 
@@ -22,11 +23,27 @@ npm run build    # type-check + production build
 the README is the repository's own introduction, the commit history is its version record, and the
 subscription unlocks versions after a single free-access boundary.
 
+The interface follows a quiet, technical design system: top navigation for the Reader Space, a
+Bluesky-style Discover feed with a compact rail, a GitHub-like repository page, and a three-column
+reading workspace (content · file tree · table of contents).
+
 | Area | Routes |
 | --- | --- |
 | Reader Space | `/` (Discover), `/following`, `/search`, `/subscriptions`, `/notifications`, `/publishers/:username`, `/r/:slug`, `/settings` |
 | Creator Studio | `/studio`, `/studio/repositories`, `/studio/repositories/:slug/:tab`, `/studio/subscribers`, `/studio/earnings`, `/studio/payments` |
 | Repository Preview | `/preview/:slug?identity=visitor\|subscriber` |
+
+### Repository page
+
+- Repository header: `owner / repository-name`, description, topics, default branch, commits,
+  subscribers, free/paid, free boundary, subscribe / share / more.
+- Tabs: README, Files, Commits, About.
+- Three columns: README or file/commit content, a sticky file tree on the right (branch selector,
+  expandable directories, lock icons for subscriber-only files), and a sticky "On this page"
+  outline generated from README headings with scroll-spy highlighting.
+- README renders as technical documentation: 760px measure, compact headings, tables, code blocks
+  with language label and copy action, images, task lists, and KaTeX math.
+- On tablet the outline is hidden; on mobile both the file tree and outline open as drawers.
 
 ### Access & Pricing
 
@@ -75,6 +92,8 @@ configuration (free repositories have none).
 1. **Set the free boundary** — Studio → *The Art of Thinking* → Access & Pricing: choose *By date*
    or *By commit*, watch the free/subscriber split update on the timeline, save, then open the
    Visitor and Subscriber previews.
+   On the repository page, switch README / Files / Commits and watch the right-hand tree stay in
+   place while the outline changes to file metadata or commit filters.
 2. **Read as a visitor** — open *Independent Research Journal* as a reader: README is readable, the
    commit list shows every version, but selecting a commit after the boundary reveals only its
    metadata and a lock.
@@ -95,9 +114,11 @@ src/
   lib/         boundary-based access evaluator, markdown/text helpers
   store/       AppStore (state + actions + localStorage persistence)
   i18n.tsx     English/简体中文 dictionaries and locale-aware formatters
-  components/  layout, UI primitives, charts, markdown, cards, checkout
+  components/  top navigation, studio shell, UI primitives, charts, markdown, checkout
   pages/       Reader Space pages, Studio pages, preview
-  styles.css   design tokens (light/dark/system) + all component styles
+  styles.css   base component styles and legacy surfaces
+  design-v3.css  current design system: tokens, top nav, feed, three-column reader, studio
+prompts/        the product and design briefs this prototype was built from
 ```
 
 ## Prototype limits

@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowSquareOut,
+  ArrowUpRight,
   BookmarkSimple,
-  CalendarBlank,
   CaretDown,
   CaretRight,
   Check,
   CheckCircle,
   Code,
   Copy,
+  DotsThree,
   File as FileIcon,
   FileCode,
   FileText,
@@ -20,43 +20,44 @@ import {
   GitBranch,
   GitCommit,
   Info,
-  Link as LinkIcon,
   Lock,
+  Plus,
   LockOpen,
   ShareNetwork,
   ShieldCheck,
   Users,
+  X,
 } from '@phosphor-icons/react'
 import type { Branch, Commit, Repository, RepositoryFile, SubscriptionPlan } from '../mock/types'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
-import { useToast, Badge, Button, EmptyState, IconButton, Modal } from '../components/ui'
+import { useToast, Badge, Button, EmptyState, IconButton } from '../components/ui'
 import { MarkdownContent } from '../components/Markdown'
 import { useSubscribeModal } from '../components/SubscribeDialog'
 import {
   evaluateContentAccess,
   getEntitledSubscription,
   resolveAccessBoundary,
-  isWithinFreeWindow,
-  type AccessResult,
+  subscriptionGrantsAccess,
   type AccessBoundary,
+  type AccessResult,
 } from '../lib/access'
 import { excerptFromMarkdown, extractHeadings, formatBytes, formatPercent } from '../lib/text'
 
 type ReaderTab = 'readme' | 'files' | 'commits' | 'about'
 type ForcedAudience = 'visitor' | 'subscriber' | undefined
+type AccessEvaluator = (committedAt?: string) => AccessResult
 
 export function ReaderPage() {
   const { slug = '' } = useParams()
   const { repositoryBySlug } = useAppStore()
   const { t } = useI18n()
   const repository = repositoryBySlug(slug)
-
   if (!repository) {
     return (
-      <div className="page-stack reader-missing">
+      <div className="page-stack">
         <EmptyState
-          icon={<FileText size={26} />}
+          icon={<FileText size={24} />}
           title={t('reader.notFoundTitle')}
           body={t('reader.notFoundBody')}
           action={<Link to="/" className="button button--secondary">{t('reader.repoNotFoundCta')}</Link>}
@@ -64,7 +65,6 @@ export function ReaderPage() {
       </div>
     )
   }
-
   return <RepositoryReaderView repository={repository} />
 }
 
@@ -88,63 +88,128 @@ export function RepositoryReaderView({
     plansForRepository,
     subscriptionsForCurrentUser,
     toggleReadingList,
-    toggleFollowPublisher,
-    followingPublisherIds,
   } = useAppStore()
   const { t, formatDate, formatRelative, formatCurrency, formatNumber } = useI18n()
   const { toast } = useToast()
   const { openSubscribe } = useSubscribeModal()
-  const [tab, setTab] = useState<ReaderTab>('readme')
-  const [commitsViewKey, setCommitsViewKey] = useState(0)
-  const [shareOpen, setShareOpen] = useState(false)
-  const shareInputRef = useRef<HTMLInputElement>(null)
 
   const policy = policyForRepository(repository.id)
   const branches = branchesForRepository(repository.id)
   const commits = commitsForRepository(repository.id)
-  const allFiles = filesForRepository(repository.id)
+  const files = filesForRepository(repository.id)
   const plans = plansForRepository(repository.id).filter((plan) => plan.isActive)
   const publisher = userById(repository.publisherId)
-  const actualSubscription = getEntitledSubscription(
-    subscriptionsForCurrentUser(),
-    currentUser.id,
-    repository.id,
-  )
+  const actualSubscription = getEntitledSubscription(subscriptionsForCurrentUser(), currentUser.id, repository.id)
   const isOwner = forcedAudience ? false : repository.publisherId === currentUser.id
   const hasEntitlement = forcedAudience ? forcedAudience === 'subscriber' : Boolean(actualSubscription)
-  const inReadingList = db.readingList.some(
-    (item) => item.userId === currentUser.id && item.repositoryId === repository.id,
-  )
-  const isFollowingPublisher = publisher ? followingPublisherIds.includes(publisher.id) : false
+  const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
   const privateBlocked = repository.visibility === 'private' && !isOwner && !hasEntitlement
-  const activePlans = plans
-  const monthlyPlan = activePlans.find((plan) => plan.billingCycle === 'monthly')
-  const yearlyPlan = activePlans.find((plan) => plan.billingCycle === 'yearly')
-  const displayPlan = monthlyPlan ?? yearlyPlan
-  const lowestPrice = displayPlan ? formatCurrency(displayPlan.price, displayPlan.currency) : ''
-
   const boundary = resolveAccessBoundary(repository, policy, commits)
-  const evaluate = (
-    resource: { kind: 'readme' | 'commit' | 'file'; committedAt?: string; path?: string; branchId?: string },
-  ): AccessResult =>
+  const monthlyPlan = plans.find((plan) => plan.billingCycle === 'monthly') ?? plans[0]
+  const defaultBranch = branches.find((branch) => branch.isDefault) ?? branches[0]
+
+  const [tab, setTab] = useState<ReaderTab>('readme')
+  const [branchId, setBranchId] = useState(defaultBranch?.id ?? '')
+  const [selectedPath, setSelectedPath] = useState('')
+  const [selectedCommitId, setSelectedCommitId] = useState('')
+  const [branchFilter, setBranchFilter] = useState('all')
+  const [timeFilter, setTimeFilter] = useState('all')
+  const [treeOpen, setTreeOpen] = useState(false)
+  const [tocOpen, setTocOpen] = useState(false)
+  const [activeHeading, setActiveHeading] = useState('')
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  const commitById = useMemo(() => new Map(commits.map((commit) => [commit.id, commit])), [commits])
+  const branchFiles = useMemo(() => files.filter((file) => file.branchId === branchId), [files, branchId])
+  const activeBranch = branches.find((branch) => branch.id === branchId)
+  const selectedFile = branchFiles.find((file) => file.path === selectedPath && file.type === 'file')
+  const selectedCommit = commits.find((commit) => commit.id === selectedCommitId)
+
+  const evaluate = (resource: { kind: 'readme' | 'commit' | 'file'; committedAt?: string; path?: string }): AccessResult =>
     evaluateContentAccess({
       repository,
       policy,
       commits,
-      resource,
+      resource: { ...resource, branchId },
       isOwner,
       hasEntitlement,
     })
 
-  const readmeAccess = evaluate({ kind: 'readme' })
-  const freeCommitCount = commits.filter((commit) => isWithinFreeWindow(commit.committedAt, boundary)).length
-  const lockedCommitCount = commits.length - freeCommitCount
-  const readmeHeadings = useMemo(() => extractHeadings(repository.readme).filter((heading) => heading.level >= 2), [repository.readme])
-  const readerUrl = typeof window !== 'undefined' ? `${window.location.origin}/r/${repository.slug}` : `/r/${repository.slug}`
+  const contentAccess: AccessEvaluator = (committedAt) => evaluate({ kind: 'commit', committedAt })
+  const fileAccess = (file: RepositoryFile): AccessResult => {
+    if (file.name === 'README.md' && file.path === 'README.md') return evaluate({ kind: 'readme' })
+    const commit = commitById.get(file.lastCommitId)
+    return evaluate({ kind: 'file', path: file.path, committedAt: commit?.committedAt })
+  }
+
+  const readmeHeadings = useMemo(
+    () => extractHeadings(repository.readme).filter((heading) => heading.level <= 3),
+    [repository.readme],
+  )
+  const readmeAllowed = evaluate({ kind: 'readme' }).allowed
+  const freeCommitCount = commits.filter((commit) => contentAccess(commit.committedAt).allowed && !isOwner ? false : false).length
+  const visibleFreeCommits = commits.filter((commit) => evaluate({ kind: 'commit', committedAt: commit.committedAt }).reason === 'before_boundary' || repository.accessModel === 'free' || isOwner).length
+  const lockedCount = commits.length - visibleFreeCommits
+  void freeCommitCount
 
   useEffect(() => {
     setTab('readme')
+    setBranchId(defaultBranch?.id ?? '')
+    setSelectedPath('')
+    setSelectedCommitId('')
+    setSelectedPath('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repository.id])
+
+  useEffect(() => {
+    if (tab !== 'readme') setActiveHeading('')
+  }, [tab])
+
+  useEffect(() => {
+    if (tab !== 'readme') return
+    const onScroll = () => {
+      const headings = readmeHeadings
+        .map((heading) => document.getElementById(heading.id))
+        .filter((element): element is HTMLElement => Boolean(element))
+      if (!headings.length) return
+      let current = headings[0].id
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top <= 140) current = heading.id
+        else break
+      }
+      setActiveHeading(current)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [tab, readmeHeadings])
+
+  const openFile = (file: RepositoryFile) => {
+    if (file.path === 'README.md') {
+      setTab('readme')
+      setSelectedPath('')
+    } else {
+      setSelectedPath(file.path)
+      setTab('files')
+    }
+    setTreeOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openCommit = (commit: Commit) => {
+    setSelectedCommitId(commit.id)
+    setTab('commits')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const selectTab = (next: ReaderTab) => {
+    setTab(next)
+    if (next === 'files' && !selectedPath) {
+      const firstFile = branchFiles.find((file) => file.type === 'file' && file.path !== 'README.md')
+      if (firstFile) setSelectedPath(firstFile.path)
+    }
+    if (next === 'commits') setSelectedCommitId('')
+  }
 
   const handleSubscribe = () => {
     if (previewMode) {
@@ -155,652 +220,362 @@ export function RepositoryReaderView({
   }
 
   const handleShare = async () => {
+    const url = `${window.location.origin}/r/${repository.slug}`
     try {
-      await navigator.clipboard.writeText(readerUrl)
+      await navigator.clipboard.writeText(url)
       toast(t('toast.linkCopied'), 'success')
     } catch {
-      setShareOpen(true)
+      toast(t('toast.copyFailed'), 'error')
     }
   }
 
-  const handleFollow = () => {
-    if (!publisher) return
-    toggleFollowPublisher(publisher.id)
-    toast(
-      isFollowingPublisher
-        ? t('toast.unfollowed', { name: publisher.name })
-        : t('toast.followed', { name: publisher.name }),
-      'success',
-    )
-  }
-
-  const handleReadingList = () => {
-    toggleReadingList(repository.id)
-    toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
-  }
-
-  const handleInternalLink = (path: string) => {
-    const file = allFiles.find((entry) => entry.path === path && entry.type === 'file')
-    if (file) {
-      setTab('files')
-      window.setTimeout(() => {
-        const button = document.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(file.path)}"]`)
-        button?.click()
-      }, 10)
+  const handleCopyPath = async (path: string) => {
+    try {
+      await navigator.clipboard.writeText(path)
+      toast(t('common.copied'), 'success')
+    } catch {
+      toast(t('toast.copyFailed'), 'error')
     }
   }
 
-  const showSidebar = tab === 'readme' || tab === 'about'
-  const tabs: Array<{ id: ReaderTab; label: string; icon: ReactNode; count?: number }> = [
-    { id: 'readme', label: t('reader.readme'), icon: <FileText size={16} /> },
-    { id: 'files', label: t('reader.files'), icon: <Folder size={16} />, count: allFiles.filter((file) => file.type === 'file').length },
-    { id: 'commits', label: t('reader.commits'), icon: <GitCommit size={16} />, count: commits.length },
-    { id: 'about', label: t('reader.about'), icon: <Info size={16} /> },
-  ]
+  const headingForToc = readmeHeadings.filter((heading) => heading.level <= 3)
+
+  const renderToc = () => {
+    if (privateBlocked) return null
+    if (tab === 'readme') {
+      if (!readmeAllowed || !headingForToc.length) return null
+      return (
+        <nav className="repo-toc" aria-label={t('reader.onThisPage')}>
+          <span className="repo-toc__title">{t('reader.onThisPage')}</span>
+          {headingForToc.map((heading) => (
+            <button
+              key={heading.id}
+              type="button"
+              className={`repo-toc__link repo-toc__link--h${heading.level} ${activeHeading === heading.id ? 'repo-toc__link--active' : ''}`}
+              onClick={() => document.getElementById(heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              {heading.text}
+            </button>
+          ))}
+        </nav>
+      )
+    }
+    if (tab === 'files') {
+      if (!selectedFile) return null
+      const commit = commitById.get(selectedFile.lastCommitId)
+      const access = fileAccess(selectedFile)
+      return (
+        <div className="repo-fileinfo">
+          <span className="repo-toc__title">{t('reader.fileInfo')}</span>
+          <dl>
+            <div><dt>{t('files.path')}</dt><dd><code>{selectedFile.path}</code></dd></div>
+            <div><dt>{t('files.branch')}</dt><dd>{activeBranch?.name}</dd></div>
+            <div><dt>{t('files.size')}</dt><dd>{formatBytes(selectedFile.size)}</dd></div>
+            <div><dt>{t('files.lastCommit')}</dt><dd><code>{commit?.shortHash ?? '—'}</code></dd></div>
+            <div><dt>{t('common.access')}</dt><dd>{access.allowed ? t('common.free') : t('common.subscribersOnly')}</dd></div>
+          </dl>
+          <button type="button" className="repo-fileinfo__copy" onClick={() => handleCopyPath(selectedFile.path)}>
+            <Copy size={13} />{t('reader.copyPath')}
+          </button>
+        </div>
+      )
+    }
+    if (tab === 'commits') {
+      return (
+        <div className="repo-commitinfo">
+          <span className="repo-toc__title">{t('commits.filters')}</span>
+          <label className="select-field select-field--block">
+            <span>{t('commits.branch')}</span>
+            <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)}>
+              <option value="all">{t('commits.allBranches')}</option>
+              {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+            </select>
+          </label>
+          <label className="select-field select-field--block">
+            <span>{t('commits.time')}</span>
+            <select value={timeFilter} onChange={(event) => setTimeFilter(event.target.value)}>
+              <option value="all">{t('commits.allTime')}</option>
+              <option value="30">{t('commits.last30')}</option>
+              <option value="90">{t('commits.last3Months')}</option>
+              <option value="365">{t('commits.lastYear')}</option>
+            </select>
+          </label>
+          <div className="repo-commitinfo__boundary">
+            {repository.accessModel === 'free' ? (
+              <><LockOpen size={13} />{t('reader.freeRepositoryBadge')}</>
+            ) : (
+              <><Lock size={13} />{t('commits.boundaryShort', { free: visibleFreeCommits, locked: lockedCount })}</>
+            )}
+          </div>
+          <p className="repo-commitinfo__note">{t('commits.metadataNote')}</p>
+        </div>
+      )
+    }
+    return null
+  }
+
+  const tree = (
+    <RepoTree
+      repository={repository}
+      branches={branches}
+      files={branchFiles}
+      branchId={branchId}
+      onBranchChange={(id) => { setBranchId(id); setSelectedPath('') }}
+      selectedPath={tab === 'files' ? selectedPath : ''}
+      onSelectFile={openFile}
+      isReadmeActive={tab === 'readme'}
+      fileAccess={fileAccess}
+    />
+  )
 
   return (
-    <div className="reader-page">
+    <div className="repo-view">
       <header className="repo-header">
-        <div className="repo-header__cover">
-          <img src={repository.coverImage} alt="" />
-          <span className="repo-header__cover-fade" />
-          <div className="repo-header__cover-meta">
-            {repository.visibility === 'private' ? (
-              <Badge variant="private"><Lock size={12} />{t('reader.privateBadge')}</Badge>
-            ) : (
-              <Badge variant="outline">{t('reader.publicBadge')}</Badge>
-            )}
-            <span>{repository.fullName}</span>
-          </div>
-        </div>
-        <div className="repo-header__content">
+        <div className="repo-header__main">
           <div className="repo-header__identity">
-            <img src={repository.avatar} alt="" className="repo-header__avatar" />
+            <img src={repository.avatar} alt="" className="repo-header__icon" />
             <div className="repo-header__title-block">
-              <div className="repo-header__eyebrow">
-                <span>{t(`category.${repository.category}`)}</span>
-                <span className="dot-separator">·</span>
-                <span>{t('reader.updated', { date: formatRelative(repository.updatedAt) })}</span>
+              <div className="repo-header__owner">
+                <Link to={`/publishers/${publisher?.username}`}>{publisher?.username}</Link>
+                <span>/</span>
+                <span className="repo-header__name">{repository.slug}</span>
               </div>
               <h1>{repository.name}</h1>
-              <div className="repo-header__byline">
-                <Link to={`/publishers/${publisher?.username}`}>{publisher?.name}</Link>
-                <span>@{publisher?.username}</span>
-                <span className="dot-separator">·</span>
-                <span>{repository.fullName}</span>
-              </div>
-            </div>
-            <div className="repo-header__actions">
-              <button
-                type="button"
-                className={`icon-button icon-button--secondary ${inReadingList ? 'is-active' : ''}`}
-                onClick={handleReadingList}
-                aria-label={inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
-                title={inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
-              >
-                <BookmarkSimple size={18} weight={inReadingList ? 'fill' : 'regular'} />
-              </button>
-              <IconButton label={t('reader.share')} onClick={handleShare} variant="secondary">
-                <ShareNetwork size={18} />
-              </IconButton>
-              {isOwner ? (
-                <Link to={`/studio/repositories/${repository.slug}/access`} className="button button--secondary button--md">
-                  {t('reader.managePublication')}
-                </Link>
-              ) : hasEntitlement ? (
-                <Link to="/subscriptions" className="button button--secondary button--md">
-                  <Check size={16} />{t('common.subscribed')}
-                </Link>
-              ) : repository.accessModel === 'free' ? (
-                <Badge variant="free" className="repo-header__free-badge">{t('reader.freeForEveryone')}</Badge>
-              ) : (
-                <button type="button" className="button button--primary button--md" onClick={handleSubscribe}>
-                  <Lock size={15} />
-                  {t('common.subscribe')}
-                </button>
-              )}
             </div>
           </div>
           <p className="repo-header__description">{repository.description}</p>
-          <div className="repo-header__footer">
-            <div className="repo-header__meta">
-              <Badge variant={repository.accessModel === 'paid' ? 'paid' : 'free'}>
-                {repository.accessModel === 'paid' ? t('badge.paid') : t('badge.free')}
-              </Badge>
-              <span className="repo-header__meta-item"><Users size={15} />{t('common.subscribers', { count: formatNumber(repository.subscriberCount) })}</span>
-              <span className="repo-header__meta-item"><GitBranch size={15} />{repository.defaultBranch}</span>
-              <span className="repo-header__meta-item"><GitCommit size={15} />{repository.latestCommit.shortHash}</span>
-              <span className={`repo-header__meta-item repo-header__boundary repo-header__boundary--${repository.accessModel}`}>
-                {repository.accessModel === 'free' ? <LockOpen size={15} /> : <Lock size={15} />}
-                {repository.accessModel === 'free'
-                  ? t('reader.freeRepositoryBadge')
-                  : boundary.iso
-                    ? t('reader.freeThroughBadge', { date: formatDate(boundary.iso, { month: 'short', day: 'numeric', year: 'numeric' }) })
-                    : t('reader.subscribersOnlyBadge')}
-              </span>
-            </div>
-            <div className="repo-header__topics">
-              {repository.topics.map((topic) => (
-                <Link to={`/search?q=${encodeURIComponent(topic)}`} key={topic} className="topic-chip topic-chip--sm">{topic}</Link>
-              ))}
-            </div>
+          <div className="repo-header__meta">
+            <span className="repo-header__access">
+              {repository.accessModel === 'free' ? <Badge variant="free">{t('common.free')}</Badge> : <Badge variant="paid">{t('common.paid')}</Badge>}
+            </span>
+            <span><GitBranch size={13} />{repository.defaultBranch}</span>
+            <span><GitCommit size={13} />{formatNumber(repository.commitCount)} {t('common.commitsShort')}</span>
+            <span><Users size={13} />{formatNumber(repository.subscriberCount)} {t('common.subscribersShort')}</span>
+            <span>{t('reader.updatedShort', { date: formatRelative(repository.updatedAt) })}</span>
+            {repository.accessModel === 'paid' && boundary.iso ? (
+              <span className="repo-header__boundary"><LockOpen size={13} />{t('reader.freeThroughShort', { date: formatDate(boundary.iso, { dateStyle: 'medium' }) })}</span>
+            ) : null}
           </div>
+          <div className="repo-header__topics">
+            {repository.topics.map((topic) => (
+              <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="topic-chip topic-chip--sm">{topic}</Link>
+            ))}
+          </div>
+        </div>
+        <div className="repo-header__actions">
+          {isOwner ? (
+            <Link to={`/studio/repositories/${repository.slug}/access`} className="button button--secondary button--sm">
+              {t('reader.manageRepository')}
+            </Link>
+          ) : hasEntitlement ? (
+            <Link to="/subscriptions" className="button button--secondary button--sm">
+              <Check size={14} />{previewMode ? t('preview.subscriber') : t('common.subscribed')}
+            </Link>
+          ) : repository.accessModel === 'free' ? (
+            <Badge variant="free" className="repo-header__free">{t('reader.freeForEveryone')}</Badge>
+          ) : (
+            <button type="button" className="button button--primary button--sm" onClick={handleSubscribe}>
+              <Plus size={13} />
+              {t('common.subscribe')}
+              {monthlyPlan ? <span className="repo-header__price">{formatCurrency(monthlyPlan.price, monthlyPlan.currency)} {t('common.perMonth')}</span> : null}
+            </button>
+          )}
+          <IconButton label={t('reader.share')} variant="secondary" onClick={handleShare}>
+            <ShareNetwork size={15} />
+          </IconButton>
+          <details className="repo-menu">
+            <summary aria-label={t('reader.more')} title={t('reader.more')}><DotsThree size={18} weight="bold" /></summary>
+            <div className="repo-menu__panel">
+              <button
+                type="button"
+                onClick={() => {
+                  toggleReadingList(repository.id)
+                  toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
+                }}
+              >
+                <BookmarkSimple size={14} weight={inReadingList ? 'fill' : 'regular'} />
+                {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
+              </button>
+              <button type="button" onClick={handleShare}>
+                <Copy size={14} />{t('common.copyLink')}
+              </button>
+              <Link to={`/publishers/${publisher?.username}`}>
+                <Users size={14} />{t('common.viewPublisher')}
+              </Link>
+              {isOwner ? (
+                <Link to={`/studio/repositories/${repository.slug}`}>
+                  <ShieldCheck size={14} />{t('studio.manage.managePublication')}
+                </Link>
+              ) : null}
+            </div>
+          </details>
         </div>
       </header>
 
       <nav className="repo-tabs" aria-label={repository.name}>
-        <div className="repo-tabs__inner">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`repo-tab ${tab === item.id ? 'repo-tab--active' : ''}`}
-              onClick={() => {
-                if (item.id === 'commits' && tab === 'commits') setCommitsViewKey((key) => key + 1)
-                setTab(item.id)
-              }}
-              aria-current={tab === item.id ? 'page' : undefined}
-            >
-              {item.icon}
-              {item.label}
-              {item.count !== undefined ? <span className="repo-tab__count">{item.count}</span> : null}
-            </button>
-          ))}
-          <span className="repo-tabs__spacer" />
-          <span className="repo-tabs__hint">
-            <ShieldCheck size={15} />{t('reader.freeHint')}
-          </span>
-        </div>
+        {([
+          ['readme', t('reader.readme'), <FileText key="r" size={14} />],
+          ['files', t('reader.files'), <Folder key="f" size={14} />],
+          ['commits', t('reader.commits'), <GitCommit key="c" size={14} />],
+          ['about', t('reader.about'), <Info key="a" size={14} />],
+        ] as Array<[ReaderTab, string, React.ReactNode]>).map(([id, label, icon]) => (
+          <button
+            key={id}
+            type="button"
+            className={`repo-tabs__item ${tab === id ? 'repo-tabs__item--active' : ''}`}
+            onClick={() => selectTab(id)}
+            aria-current={tab === id ? 'page' : undefined}
+          >
+            {icon}
+            {label}
+            {id === 'files' ? <span className="repo-tabs__count">{branchFiles.filter((file) => file.type === 'file').length}</span> : null}
+            {id === 'commits' ? <span className="repo-tabs__count">{commits.length}</span> : null}
+          </button>
+        ))}
+        <span className="repo-tabs__spacer" />
+        <button type="button" className="repo-tabs__mobile" onClick={() => setTreeOpen(true)}>
+          <Folder size={14} />{t('reader.filesTree')}
+        </button>
+        {tab === 'readme' && headingForToc.length ? (
+          <button type="button" className="repo-tabs__mobile" onClick={() => setTocOpen(true)}>
+            <FileText size={14} />{t('reader.onThisPage')}
+          </button>
+        ) : null}
       </nav>
 
       {privateBlocked ? (
-        <div className="reader-body">
-          <PrivateRepositoryGate
-            repository={repository}
-            onSubscribe={repository.accessModel === 'paid' ? handleSubscribe : undefined}
-            previewMode={previewMode}
-          />
+        <div className="repo-body repo-body--single">
+          <div className="private-state">
+            <div className="private-state__icon"><Lock size={22} /></div>
+            <h2>{t('reader.privateTitle')}</h2>
+            <p>{t('reader.privateBody')}</p>
+            <div className="private-state__meta">
+              <Badge variant="private">{t('common.private')}</Badge>
+              <Badge variant={repository.accessModel === 'paid' ? 'paid' : 'free'}>
+                {repository.accessModel === 'paid' ? t('common.paid') : t('common.free')}
+              </Badge>
+            </div>
+          </div>
         </div>
       ) : (
-        <div className={`reader-body ${showSidebar ? 'reader-body--with-rail' : ''}`}>
-          <div className="reader-main">
+        <div className={`repo-body ${renderToc() ? '' : 'repo-body--no-toc'}`}>
+          <div className="repo-content" ref={contentRef}>
             {tab === 'readme' ? (
-              <ReadmePanel
+              <ReadmeView
                 repository={repository}
-                access={readmeAccess}
+                allowed={readmeAllowed}
                 boundary={boundary}
-                freeCommitCount={freeCommitCount}
-                lockedCommitCount={lockedCommitCount}
+                freeCommits={visibleFreeCommits}
+                lockedCommits={lockedCount}
                 onSubscribe={handleSubscribe}
                 previewMode={previewMode}
-                onInternalLink={handleInternalLink}
+                onInternalLink={(path) => {
+                  const file = files.find((item) => item.path === path && item.type === 'file' && item.branchId === branchId)
+                  if (file) openFile(file)
+                }}
               />
             ) : null}
             {tab === 'files' ? (
-              <FilesPanel
+              <FileView
                 repository={repository}
-                branches={branches}
-                files={allFiles}
-                commits={commits}
-                evaluate={evaluate}
+                file={selectedFile}
+                branch={activeBranch}
+                commit={selectedFile ? commitById.get(selectedFile.lastCommitId) : undefined}
+                access={selectedFile ? fileAccess(selectedFile) : undefined}
                 onSubscribe={handleSubscribe}
                 previewMode={previewMode}
+                onOpenReadme={() => selectTab('readme')}
               />
             ) : null}
             {tab === 'commits' ? (
-              <CommitsPanel
-                key={commitsViewKey}
+              <CommitsView
                 repository={repository}
                 branches={branches}
                 commits={commits}
-                files={allFiles}
-                evaluate={evaluate}
+                files={files}
                 boundary={boundary}
+                branchFilter={branchFilter}
+                timeFilter={timeFilter}
+                selectedCommit={selectedCommit}
+                onSelectCommit={openCommit}
+                onBack={() => setSelectedCommitId('')}
                 onSubscribe={handleSubscribe}
-                userById={userById}
                 previewMode={previewMode}
+                evaluate={evaluate}
+                userById={userById}
+                formatDate={formatDate}
+                formatRelative={formatRelative}
               />
             ) : null}
-            {tab === 'about' ? <AboutPanel repository={repository} plans={activePlans} boundary={boundary} /> : null}
+            {tab === 'about' ? <AboutView repository={repository} boundary={boundary} plans={plans} /> : null}
           </div>
 
-          {showSidebar ? (
-            <aside className="reader-rail">
-              {tab === 'readme' && readmeAccess.allowed && readmeHeadings.length > 0 ? (
-                <div className="rail-card panel reader-toc">
-                  <span className="rail-card__label">{t('reader.contents')}</span>
-                  <nav>
-                    {readmeHeadings.map((heading) => (
-                      <a key={heading.id} href={`#${heading.id}`} className={`reader-toc__link reader-toc__link--${heading.level}`}>
-                        {heading.text}
-                      </a>
-                    ))}
-                  </nav>
-                </div>
-              ) : null}
-              <div className="rail-card panel">
-                <div className="rail-card__heading">
-                  <GitBranch size={17} />
-                  <h3>{t('reader.repositoryInfo')}</h3>
-                </div>
-                <dl className="repo-info-list">
-                  <div><dt>{t('reader.defaultBranch')}</dt><dd><code>{repository.defaultBranch}</code></dd></div>
-                  <div><dt>{t('reader.license')}</dt><dd>{repository.license}</dd></div>
-                  <div><dt>{t('reader.lastUpdated')}</dt><dd>{formatDate(repository.updatedAt)}</dd></div>
-                  <div><dt>{t('reader.created')}</dt><dd>{formatDate(repository.createdAt)}</dd></div>
-                  <div><dt>{t('about.visibility')}</dt><dd>{repository.visibility === 'private' ? t('common.private') : t('common.public')}</dd></div>
-                  <div><dt>{t('about.accessModel')}</dt><dd>{repository.accessModel === 'paid' ? t('common.paid') : t('common.free')}</dd></div>
-                </dl>
-                <div className="repo-info-stats">
-                  <div><strong>{formatNumber(repository.stats.readers)}</strong><span>{t('reader.readers')}</span></div>
-                  <div><strong>{formatNumber(repository.commitCount)}</strong><span>{t('common.commits')}</span></div>
-                  <div><strong>{formatNumber(repository.fileCount)}</strong><span>{t('common.files')}</span></div>
-                </div>
-              </div>
-
-              {publisher ? (
-                <div className="rail-card panel">
-                  <div className="rail-card__heading">
-                    <Users size={17} />
-                    <h3>{t('reader.publisher')}</h3>
-                  </div>
-                  <Link to={`/publishers/${publisher.username}`} className="rail-publisher">
-                    <img src={publisher.avatar} alt="" />
-                    <div>
-                      <strong>{publisher.name}</strong>
-                      <span>@{publisher.username}</span>
-                    </div>
-                  </Link>
-                  <p className="rail-publisher__bio">{excerptFromMarkdown(publisher.bio, 110)}</p>
-                  <button
-                    type="button"
-                    className={`button button--sm button--full ${isFollowingPublisher ? 'button--secondary' : 'button--soft'}`}
-                    onClick={handleFollow}
-                  >
-                    {isFollowingPublisher ? <Check size={14} /> : <Users size={14} />}
-                    {isFollowingPublisher ? t('publisher.following') : t('publisher.follow')}
-                  </button>
-                </div>
-              ) : null}
-
-              <SubscriptionRail
-                repository={repository}
-                plans={activePlans}
-                isOwner={isOwner}
-                hasEntitlement={hasEntitlement}
-                subscription={actualSubscription}
-                onSubscribe={handleSubscribe}
-                previewMode={previewMode}
-                forcedAudience={forcedAudience}
-              />
-            </aside>
-          ) : null}
+          <aside className="repo-tree-rail">{tree}</aside>
+          {renderToc() ? <aside className="repo-toc-rail">{renderToc()}</aside> : null}
         </div>
       )}
 
-      <Modal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        title={t('reader.shareTitle')}
-        subtitle={t('reader.shareBody')}
-        size="sm"
-        footer={
-          <div className="modal-footer-grid">
-            <Button variant="ghost" onClick={() => setShareOpen(false)}>{t('common.close')}</Button>
-            <Button
-              variant="primary"
-              iconLeft={<Copy size={15} />}
-              onClick={async () => {
-                shareInputRef.current?.select()
-                if (shareInputRef.current) {
-                  try {
-                    await navigator.clipboard.writeText(shareInputRef.current.value)
-                    toast(t('toast.linkCopied'), 'success')
-                    setShareOpen(false)
-                  } catch {
-                    toast(t('toast.copyFailed'), 'error')
-                  }
-                }
-              }}
-            >
-              {t('common.copyLink')}
-            </Button>
+      {treeOpen ? (
+        <div className="drawer" role="dialog" aria-label={t('reader.filesTree')}>
+          <button type="button" className="drawer__scrim" aria-label={t('common.close')} onClick={() => setTreeOpen(false)} />
+          <div className="drawer__panel drawer__panel--left">
+            <div className="drawer__head">
+              <strong>{t('reader.filesTree')}</strong>
+              <button type="button" onClick={() => setTreeOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
+            </div>
+            {tree}
           </div>
-        }
-      >
-        <label className="form-field">
-          <span>{t('reader.shareUrl')}</span>
-          <input ref={shareInputRef} readOnly value={readerUrl} onClick={(event) => event.currentTarget.select()} />
-        </label>
-      </Modal>
-    </div>
-  )
-}
+        </div>
+      ) : null}
 
-function PrivateRepositoryGate({
-  repository,
-  onSubscribe,
-  previewMode,
-}: {
-  repository: Repository
-  onSubscribe?: () => void
-  previewMode: boolean
-}) {
-  const { t } = useI18n()
-  return (
-    <div className="private-gate panel">
-      <div className="private-gate__icon"><Lock size={26} /></div>
-      <span className="kicker">{t('reader.privateAuthorized')}</span>
-      <h2>{t('reader.privateTitle')}</h2>
-      <p>{t('reader.privateBody')}</p>
-      <div className="private-gate__meta">
-        <Badge variant="private">{t('common.private')}</Badge>
-        <Badge variant={repository.accessModel === 'paid' ? 'paid' : 'free'}>
-          {repository.accessModel === 'paid' ? t('common.paid') : t('common.free')}
-        </Badge>
-      </div>
-      {onSubscribe && repository.accessModel === 'paid' ? (
-        <Button variant="primary" onClick={onSubscribe}>
-          <Lock size={15} />{previewMode ? t('paywall.previewButton') : t('common.subscribe')}
-        </Button>
+      {tocOpen ? (
+        <div className="drawer" role="dialog" aria-label={t('reader.onThisPage')}>
+          <button type="button" className="drawer__scrim" aria-label={t('common.close')} onClick={() => setTocOpen(false)} />
+          <div className="drawer__panel">
+            <div className="drawer__head">
+              <strong>{t('reader.onThisPage')}</strong>
+              <button type="button" onClick={() => setTocOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
+            </div>
+            {renderToc()}
+          </div>
+        </div>
       ) : null}
     </div>
   )
 }
 
-function PrivateContentNotice({ repository }: { repository: Repository }) {
-  const { t } = useI18n()
-  return (
-    <div className="private-inline panel">
-      <div className="private-inline__icon"><Lock size={20} /></div>
-      <div>
-        <strong>{t('reader.privateTitle')}</strong>
-        <p>{t('reader.privateBody')}</p>
-      </div>
-      <Link to="/subscriptions" className="button button--secondary button--sm">{t('nav.subscriptions')}</Link>
-    </div>
-  )
-}
-
-function ReadmePanel({
-  repository,
-  access,
-  boundary,
-  freeCommitCount,
-  lockedCommitCount,
-  onSubscribe,
-  previewMode,
-  onInternalLink,
-}: {
-  repository: Repository
-  access: AccessResult
-  boundary: AccessBoundary
-  freeCommitCount: number
-  lockedCommitCount: number
-  onSubscribe: () => void
-  previewMode: boolean
-  onInternalLink: (path: string) => void
-}) {
-  const { t, formatDate } = useI18n()
-  if (!access.allowed) {
-    return (
-      <PrivateContentNotice repository={repository} />
-    )
-  }
-  return (
-    <article className="readme-panel panel">
-      <div className="readme-panel__top">
-        <span className="readme-panel__file"><FileText size={15} />README.md</span>
-        <span className="readme-panel__meta">{t('reader.updated', { date: formatDate(repository.updatedAt) })}</span>
-      </div>
-      {repository.accessModel === 'paid' ? (
-        <div className="readme-free-banner">
-          <span className="readme-free-banner__icon"><LockOpen size={16} /></span>
-          <div>
-            <strong>{t('reader.readmeAlwaysFree')}</strong>
-            <span>
-              {boundary.iso
-                ? t('reader.boundaryBanner', {
-                    date: formatDate(boundary.iso, { dateStyle: 'medium' }),
-                    free: freeCommitCount === 1 ? t('reader.freeVersionOne') : t('reader.freeVersionMany', { count: freeCommitCount }),
-                    locked: lockedCommitCount === 1
-                      ? t('reader.subscriberVersionOne')
-                      : t('reader.subscriberVersionMany', { count: lockedCommitCount }),
-                  })
-                : t('reader.boundaryAllLocked', { locked: lockedCommitCount })}
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div className="readme-free-banner readme-free-banner--free">
-          <span className="readme-free-banner__icon"><LockOpen size={16} /></span>
-          <div>
-            <strong>{t('reader.freeRepositoryNote')}</strong>
-            <span>{t('reader.freeRepositoryHint')}</span>
-          </div>
-        </div>
-      )}
-      {repository.readme.trim() ? (
-        <MarkdownContent markdown={repository.readme} onInternalLink={onInternalLink} />
-      ) : (
-        <EmptyState title={t('reader.readmeEmpty')} icon={<FileText size={24} />} />
-      )}
-      <div className="readme-panel__footer">
-        <span>{t('reader.dataNote')}</span>
-      </div>
-    </article>
-  )
-}
-
-export function LockedPreview({
-  title,
-  description,
-  repository,
-  onSubscribe,
-  previewMode,
-  compact = false,
-}: {
-  title: string
-  description: string
-  repository: Repository
-  onSubscribe: () => void
-  previewMode: boolean
-  compact?: boolean
-}) {
-  const { plansForRepository } = useAppStore()
-  const { t, formatCurrency } = useI18n()
-  const plans = plansForRepository(repository.id).filter((plan) => plan.isActive)
-  const plan = plans.find((item) => item.billingCycle === 'monthly') ?? plans[0]
-  return (
-    <div className={`locked-preview panel ${compact ? 'locked-preview--compact' : ''}`}>
-      <div className="locked-preview__preview">
-        <div className="locked-preview__preview-top">
-          <span>{t('paywall.preview')}</span>
-          <Lock size={14} />
-        </div>
-        <div className="locked-preview__skeleton" aria-hidden="true">
-          <span /><span /><span /><span className="short" />
-        </div>
-      </div>
-      <div className="locked-preview__icon"><Lock size={21} /></div>
-      <span className="kicker">{t('paywall.subscriberOnly')}</span>
-      <h2>{title}</h2>
-      <p>{description}</p>
-      <div className="locked-preview__benefits">
-        <span>{t('paywall.includes')}</span>
-        <ul>
-          <li><CheckCircle size={15} />{t('paywall.benefitFiles')}</li>
-          <li><CheckCircle size={15} />{t('paywall.benefitCommits')}</li>
-          <li><CheckCircle size={15} />{t('paywall.benefitUpdates')}</li>
-        </ul>
-      </div>
-      <div className="locked-preview__footer">
-        <div>
-          <span>{t('reader.subscription')}</span>
-          <strong>{plan ? `${formatCurrency(plan.price, plan.currency)} ${t('common.perMonth')}` : t('common.noPlan')}</strong>
-          <small>{t('paywall.priceNote')}</small>
-        </div>
-        <button type="button" className="button button--primary button--md" onClick={onSubscribe}>
-          <Lock size={15} />
-          {previewMode ? t('paywall.previewButton') : t('paywall.cta')}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function SubscriptionRail({
-  repository,
-  plans,
-  isOwner,
-  hasEntitlement,
-  subscription,
-  onSubscribe,
-  previewMode,
-  forcedAudience,
-}: {
-  repository: Repository
-  plans: SubscriptionPlan[]
-  isOwner: boolean
-  hasEntitlement: boolean
-  subscription: ReturnType<typeof getEntitledSubscription>
-  onSubscribe: () => void
-  previewMode: boolean
-  forcedAudience: ForcedAudience
-}) {
-  const { t, formatCurrency, formatDate } = useI18n()
-  const monthly = plans.find((plan) => plan.billingCycle === 'monthly')
-  const yearly = plans.find((plan) => plan.billingCycle === 'yearly')
-  if (isOwner) {
-    return (
-      <div className="rail-card rail-subscription panel">
-        <span className="rail-subscription__eyebrow">{t('reader.ownerNotice')}</span>
-        <h3>{t('reader.managePublication')}</h3>
-        <p>{t('reader.ownerBody')}</p>
-        <Link to={`/studio/repositories/${repository.slug}/access`} className="button button--secondary button--sm button--full">
-          {t('access.title')} <ArrowRight size={14} />
-        </Link>
-      </div>
-    )
-  }
-  if (hasEntitlement) {
-    return (
-      <div className="rail-card rail-subscription rail-subscription--active panel">
-        <div className="rail-subscription__status">
-          <CheckCircle size={18} weight="fill" />
-          <span>{previewMode ? t('preview.subscriberAccess') : t('reader.activeAccess')}</span>
-        </div>
-        {subscription && !previewMode ? (
-          <>
-            <dl className="repo-info-list repo-info-list--compact">
-              <div><dt>{t('library.plan')}</dt><dd>{subscription.billingCycle === 'yearly' ? t('common.yearly') : t('common.monthly')}</dd></div>
-              <div><dt>{t('library.expires')}</dt><dd>{formatDate(subscription.expiresAt)}</dd></div>
-            </dl>
-            <Link to="/subscriptions" className="button button--secondary button--sm button--full">{t('library.manage')}</Link>
-          </>
-        ) : (
-          <p>{forcedAudience === 'subscriber' ? t('preview.noticeSubscriber') : t('reader.freeReaderNote')}</p>
-        )}
-      </div>
-    )
-  }
-  if (repository.accessModel === 'free') {
-    return (
-      <div className="rail-card rail-subscription panel">
-        <span className="rail-subscription__eyebrow">{t('common.freePublication')}</span>
-        <h3>{t('reader.freeForEveryone')}</h3>
-        <p>{t('reader.freeReaderNote')}</p>
-        <Badge variant="free"><LockOpen size={13} />{t('common.freeAccess')}</Badge>
-      </div>
-    )
-  }
-  return (
-    <div className="rail-card rail-subscription panel">
-      <span className="rail-subscription__eyebrow">{t('reader.subscription')}</span>
-      <h3>{t('reader.paidReaderNote')}</h3>
-      {repository.visibility === 'private' ? (
-        <p className="rail-subscription__private"><Lock size={14} />{t('reader.privateReaderNote')}</p>
-      ) : null}
-      <div className="rail-plan-list">
-        {monthly ? (
-          <div className="rail-plan">
-            <div><span>{t('common.monthly')}</span><strong>{formatCurrency(monthly.price, monthly.currency)}</strong><small>{t('common.perMonth')}</small></div>
-            <span className="plan-check">{t('common.monthly')}</span>
-          </div>
-        ) : null}
-        {yearly ? (
-          <div className="rail-plan">
-            <div><span>{t('common.yearly')}</span><strong>{formatCurrency(yearly.price, yearly.currency)}</strong><small>{t('common.perYear')}</small></div>
-            <Badge variant="free">{t('reader.bestValue')}</Badge>
-          </div>
-        ) : null}
-      </div>
-      {plans[0]?.benefits.length ? (
-        <ul className="rail-benefits">
-          {plans[0].benefits.slice(0, 3).map((benefit) => <li key={benefit}><Check size={13} />{benefit}</li>)}
-        </ul>
-      ) : null}
-      <button type="button" className="button button--primary button--sm button--full" onClick={onSubscribe}>
-        <Lock size={14} />
-        {previewMode ? t('paywall.previewButton') : t('reader.subscribeNow')}
-      </button>
-      <span className="rail-subscription__fineprint">{t('paywall.priceNote')}</span>
-    </div>
-  )
-}
-
-function FilesPanel({
+function RepoTree({
   repository,
   branches,
   files,
-  commits,
-  evaluate,
-  onSubscribe,
-  previewMode,
+  branchId,
+  onBranchChange,
+  selectedPath,
+  onSelectFile,
+  isReadmeActive,
+  fileAccess,
 }: {
   repository: Repository
   branches: Branch[]
   files: RepositoryFile[]
-  commits: Commit[]
-  evaluate: (resource: { kind: 'readme' | 'commit' | 'file'; committedAt?: string; path?: string; branchId?: string }) => AccessResult
-  onSubscribe: () => void
-  previewMode: boolean
+  branchId: string
+  onBranchChange: (id: string) => void
+  selectedPath: string
+  onSelectFile: (file: RepositoryFile) => void
+  isReadmeActive: boolean
+  fileAccess: (file: RepositoryFile) => AccessResult
 }) {
-  const { t, formatDate } = useI18n()
-  const defaultBranch = branches.find((branch) => branch.isDefault) ?? branches[0]
-  const [branchId, setBranchId] = useState(defaultBranch?.id ?? '')
-  const [selectedPath, setSelectedPath] = useState('')
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [mobileTreeOpen, setMobileTreeOpen] = useState(false)
-  const [viewMode, setViewMode] = useState<'preview' | 'code'>('preview')
-  const branchFiles = files.filter((file) => file.branchId === branchId)
-  const branchDirectories = branchFiles.filter((file) => file.type === 'directory').map((file) => file.path)
-  const entryFiles = branchFiles.filter((file) => file.type === 'file')
-  const activeFilePath = selectedPath && branchFiles.some((file) => file.path === selectedPath && file.type === 'file')
-    ? selectedPath
-    : entryFiles[0]?.path ?? ''
-  const selectedFile = branchFiles.find((file) => file.path === activeFilePath && file.type === 'file')
-  const selectedCommit = selectedFile ? commits.find((commit) => commit.id === selectedFile.lastCommitId) : undefined
-  const activeBranch = branches.find((branch) => branch.id === branchId)
+  const { t } = useI18n()
+  const directories = files.filter((file) => file.type === 'directory').map((file) => file.path)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set(directories))
+  const fileCount = files.filter((file) => file.type === 'file').length
 
   useEffect(() => {
-    setBranchId(defaultBranch?.id ?? '')
-    setSelectedPath('')
-  }, [repository.id, defaultBranch?.id])
+    setExpanded(new Set(directories))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branchId, repository.id])
 
-  useEffect(() => {
-    setExpanded(new Set(branchDirectories))
-  }, [branchId])
-
-  const getFileAccess = (file: RepositoryFile): AccessResult => {
-    if (file.type === 'file' && file.name === 'README.md') {
-      return evaluate({ kind: 'readme' })
-    }
-    const commit = commits.find((item) => item.id === file.lastCommitId)
-    return evaluate({ kind: 'file', path: file.path, branchId: file.branchId, committedAt: commit?.committedAt })
-  }
-
-  const toggleDirectory = (path: string) => {
+  const toggle = (path: string) => {
     setExpanded((current) => {
       const next = new Set(current)
       if (next.has(path)) next.delete(path)
@@ -809,441 +584,393 @@ function FilesPanel({
     })
   }
 
-  const renderTree = (parent: string, depth: number): ReactNode => {
-    const children = branchFiles
+  const renderChildren = (parent: string): React.ReactNode => {
+    const entries = files
       .filter((file) => {
-        const split = file.path.split('/')
-        split.pop()
-        return split.join('/') === parent
+        const parts = file.path.split('/')
+        parts.pop()
+        return parts.join('/') === parent
       })
       .sort((a, b) => {
         if (a.type !== b.type) return a.type === 'directory' ? -1 : 1
+        if (a.name === 'README.md') return -1
+        if (b.name === 'README.md') return 1
         return a.name.localeCompare(b.name)
       })
-    return children.map((file) => {
-      const access = getFileAccess(file)
-      const isOpen = expanded.has(file.path)
+    return entries.map((file) => {
+      const open = expanded.has(file.path)
+      const access = fileAccess(file)
+      const isReadme = file.path === 'README.md'
+      const selected = isReadme ? isReadmeActive : selectedPath === file.path
       if (file.type === 'directory') {
         return (
-          <div key={file.id} className="file-tree__dir-wrap">
+          <div key={file.id}>
             <button
               type="button"
-              className="file-tree__row file-tree__row--dir"
-              style={{ paddingLeft: `${10 + depth * 15}px` }}
-              onClick={() => toggleDirectory(file.path)}
-              aria-expanded={isOpen}
+              className="repo-tree__row repo-tree__row--dir"
+              onClick={() => toggle(file.path)}
+              aria-expanded={open}
+              style={{ paddingLeft: `${8 + file.path.split('/').length * 10}px` }}
             >
-              {isOpen ? <CaretDown size={13} /> : <CaretRight size={13} />}
-              {isOpen ? <FolderOpen size={16} /> : <Folder size={16} />}
-              <span className="file-tree__name">{file.name}</span>
-              {!access.allowed ? <Lock size={12} className="file-tree__lock" /> : null}
+              {open ? <CaretDown size={11} /> : <CaretRight size={11} />}
+              {open ? <FolderOpen size={14} /> : <Folder size={14} />}
+              <span className="repo-tree__name">{file.name}</span>
             </button>
-            {isOpen ? renderTree(file.path, depth + 1) : null}
+            {open ? renderChildren(file.path) : null}
           </div>
         )
       }
-      const FileGlyph = file.name.endsWith('.md') ? FileText : file.name.endsWith('.ts') || file.name.endsWith('.tsx') || file.name.endsWith('.py') || file.name.endsWith('.json') ? FileCode : FileIcon
       return (
         <button
           type="button"
           key={file.id}
-          data-file-path={file.path}
-          className={`file-tree__row file-tree__row--file ${activeFilePath === file.path ? 'file-tree__row--selected' : ''}`}
-          style={{ paddingLeft: `${26 + depth * 15}px` }}
-          onClick={() => { setSelectedPath(file.path); setMobileTreeOpen(false) }}
+          className={`repo-tree__row ${selected ? 'repo-tree__row--active' : ''}`}
+          onClick={() => onSelectFile(file)}
+          style={{ paddingLeft: `${22 + file.path.split('/').length * 10}px` }}
+          title={file.path}
         >
-          <FileGlyph size={15} />
-          <span className="file-tree__name">{file.name}</span>
-          {!access.allowed ? (
-            <span className="tree-access tree-access--locked"><Lock size={10} />{t('common.paid')}</span>
-          ) : (
-            <span className="tree-access tree-access--free">{t('common.free')}</span>
-          )}
+          {file.name.endsWith('.md') ? <FileText size={13} /> : file.name.endsWith('.ts') || file.name.endsWith('.tsx') || file.name.endsWith('.py') || file.name.endsWith('.json') ? <FileCode size={13} /> : <FileIcon size={13} />}
+          <span className="repo-tree__name">{file.name}</span>
+          {!access.allowed ? <Lock size={11} className="repo-tree__lock" /> : null}
         </button>
       )
     })
   }
 
-  const selectedAccess = selectedFile ? getFileAccess(selectedFile) : undefined
-  const isSelectedMarkdown = selectedFile?.name.endsWith('.md')
-
   return (
-    <div className={`file-browser ${mobileTreeOpen ? 'file-browser--tree-open' : ''}`}>
-      <div className="file-browser__toolbar">
-        <div className="file-browser__toolbar-left">
-          <button
-            type="button"
-            className="button button--ghost button--sm file-browser__tree-toggle"
-            onClick={() => setMobileTreeOpen((open) => !open)}
-          >
-            <Folder size={15} />
-            {mobileTreeOpen ? t('files.hideTree') : t('files.showTree')}
-          </button>
-          <GitBranch size={16} />
-          <label className="file-browser__branch-select">
-            <span>{t('files.branch')}</span>
-            <select
-              value={branchId}
-              onChange={(event) => { setBranchId(event.target.value); setSelectedPath(''); setMobileTreeOpen(false) }}
-              aria-label={t('files.branchSelector')}
-            >
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>{branch.name}{branch.isDefault ? ` (${t('common.default')})` : ''}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="file-browser__breadcrumb">
-          <span>{repository.fullName}</span>
-          <CaretRight size={12} />
-          <span>{activeBranch?.name}</span>
-          {activeFilePath ? (
-            <>
-              <CaretRight size={12} />
-              <span>{activeFilePath}</span>
-            </>
-          ) : null}
-        </div>
+    <div className="repo-tree" aria-label={t('files.tree')}>
+      <div className="repo-tree__head">
+        <span>{t('files.tree')}</span>
+        <span className="repo-tree__count">{fileCount}</span>
       </div>
-
-      <div className="file-browser__body">
-        <aside className="file-tree panel">
-          <div className="file-tree__header">
-            <span>{t('files.tree')}</span>
-            <span>{entryFiles.length}</span>
-          </div>
-          <div className="file-tree__root">
-            <div className="file-tree__root-label">{repository.fullName} / {activeBranch?.name}</div>
-            {renderTree('', 0)}
-          </div>
-          <div className="file-tree__footer"><ShieldCheck size={14} />{t('files.accessNote')}</div>
-        </aside>
-
-        <section className="file-viewer panel">
-          {selectedFile && selectedAccess ? (
-            <>
-              <div className="file-viewer__header">
-                <div>
-                  <div className="file-viewer__path">
-                    {activeFilePath.split('/').map((part, index, array) => (
-                      <span key={`${part}-${index}`}>
-                        {part}
-                        {index < array.length - 1 ? <CaretRight size={11} /> : null}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="file-viewer__meta">
-                    <Badge variant={selectedAccess.allowed ? 'free' : 'paid'}>
-                      {selectedAccess.allowed ? t('common.free') : t('common.subscribersOnly')}
-                    </Badge>
-                    <span>{formatBytes(selectedFile.size)}</span>
-                    <span>{t('files.updated', { date: formatDate(selectedFile.updatedAt) })}</span>
-                    {selectedCommit ? <code>{selectedCommit.shortHash}</code> : null}
-                  </div>
-                </div>
-                <div className="file-viewer__actions">
-                  {isSelectedMarkdown ? (
-                    <div className="segmented segmented--xs">
-                      <button type="button" className={`segmented__item ${viewMode === 'preview' ? 'segmented__item--active' : ''}`} onClick={() => setViewMode('preview')}>
-                        <FileText size={13} />{t('files.markdown')}
-                      </button>
-                      <button type="button" className={`segmented__item ${viewMode === 'code' ? 'segmented__item--active' : ''}`} onClick={() => setViewMode('code')}>
-                        <Code size={13} />{t('files.code')}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-              {selectedAccess.allowed ? (
-                <div className="file-viewer__content">
-                  {isSelectedMarkdown && viewMode === 'preview' ? (
-                    <MarkdownContent markdown={selectedFile.content} compact />
-                  ) : (
-                    <CodeView content={selectedFile.content} filename={selectedFile.name} />
-                  )}
-                </div>
-              ) : (
-                <div className="file-viewer__locked">
-                  <LockedPreview
-                    title={t('paywall.lockedFile')}
-                    description={t('paywall.lockedFileBoundary')}
-                    repository={repository}
-                    onSubscribe={onSubscribe}
-                    previewMode={previewMode}
-                    compact
-                  />
-                </div>
-              )}
-              <div className="file-viewer__footer">
-                <span>{t('files.currentBranch')}: <code>{activeBranch?.name}</code></span>
-                <span>{t('files.fileMeta', { size: formatBytes(selectedFile.size), date: formatDate(selectedFile.updatedAt) })}</span>
-              </div>
-            </>
-          ) : (
-            <EmptyState
-              icon={<FileText size={25} />}
-              title={t('files.choose')}
-              body={t('files.chooseBody')}
-            />
-          )}
-        </section>
+      <label className="repo-tree__branch">
+        <GitBranch size={13} />
+        <select value={branchId} onChange={(event) => onBranchChange(event.target.value)} aria-label={t('files.branchSelector')}>
+          {branches.map((branch) => (
+            <option key={branch.id} value={branch.id}>{branch.name}{branch.isDefault ? ` · ${t('common.default')}` : ''}</option>
+          ))}
+        </select>
+      </label>
+      <div className="repo-tree__scroll">
+        {renderChildren('')}
+      </div>
+      <div className="repo-tree__foot">
+        <ShieldCheck size={12} />
+        {t('files.accessNoteShort')}
       </div>
     </div>
   )
 }
 
-function CodeView({ content, filename }: { content: string; filename: string }) {
+function LibraryPlans({ repository, onSubscribe, previewMode }: { repository: Repository; onSubscribe: () => void; previewMode: boolean }) {
+  const { plansForRepository } = useAppStore()
+  const { t, formatCurrency } = useI18n()
+  const plans = plansForRepository(repository.id).filter((plan) => plan.isActive)
+  const plan = plans.find((item) => item.billingCycle === 'monthly') ?? plans[0]
+  return (
+    <div className="locked-state">
+      <div className="locked-state__icon"><Lock size={18} /></div>
+      <div className="locked-state__body">
+        <span className="locked-state__eyebrow">{t('paywall.subscriberOnly')}</span>
+        <h3>{t('reader.lockedVersionTitle')}</h3>
+        <p>{t('reader.lockedVersionBody')}</p>
+        <div className="locked-state__actions">
+          <button type="button" className="button button--primary button--sm" onClick={onSubscribe}>
+            <Plus size={13} />
+            {previewMode ? t('paywall.previewButton') : t('common.subscribe')}
+          </button>
+          {plan ? (
+            <span className="locked-state__price">
+              {formatCurrency(plan.price, plan.currency)} {plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}
+            </span>
+          ) : null}
+          <span className="locked-state__note">{t('paywall.priceNote')}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ReadmeView({
+  repository,
+  allowed,
+  boundary,
+  freeCommits,
+  lockedCommits,
+  onSubscribe,
+  previewMode,
+  onInternalLink,
+}: {
+  repository: Repository
+  allowed: boolean
+  boundary: AccessBoundary
+  freeCommits: number
+  lockedCommits: number
+  onSubscribe: () => void
+  previewMode: boolean
+  onInternalLink: (path: string) => void
+}) {
+  const { t, formatDate } = useI18n()
+  if (!allowed) {
+    return <div className="private-state"><Lock size={22} /><h2>{t('reader.privateTitle')}</h2><p>{t('reader.privateBody')}</p></div>
+  }
+  return (
+    <article className="readme">
+      <div className="readme__banner">
+        <div>
+          {repository.accessModel === 'paid' && boundary.iso ? (
+            <><LockOpen size={14} />{t('reader.readmeFreeBoundary', { date: formatDate(boundary.iso, { dateStyle: 'medium' }), free: freeCommits, locked: lockedCommits })}</>
+          ) : (
+            <><LockOpen size={14} />{t('reader.freeRepositoryHint')}</>
+          )}
+        </div>
+        <span className="readme__banner-file">README.md</span>
+      </div>
+      <MarkdownContent markdown={repository.readme} onInternalLink={onInternalLink} />
+      <footer className="readme__footer">
+        <span>{t('reader.dataNote')}</span>
+        <span>{t('reader.lastUpdated')}: {formatDate(repository.updatedAt)}</span>
+      </footer>
+    </article>
+  )
+}
+
+function FileView({
+  repository,
+  file,
+  branch,
+  commit,
+  access,
+  onSubscribe,
+  previewMode,
+  onOpenReadme,
+}: {
+  repository: Repository
+  file?: RepositoryFile
+  branch?: Branch
+  commit?: Commit
+  access?: AccessResult
+  onSubscribe: () => void
+  previewMode: boolean
+  onOpenReadme: () => void
+}) {
+  const { t, formatDate } = useI18n()
+  if (!file) {
+    return (
+      <div className="file-empty">
+        <FileCode size={22} />
+        <h3>{t('files.choose')}</h3>
+        <p>{t('files.chooseBody')}</p>
+        <button type="button" className="button button--secondary button--sm" onClick={onOpenReadme}>{t('reader.readme')}</button>
+      </div>
+    )
+  }
+  const isMarkdown = file.name.endsWith('.md')
+  return (
+    <article className="file-view">
+      <div className="file-view__head">
+        <div className="file-view__path">
+          {file.path.split('/').map((part, index, array) => (
+            <span key={`${part}-${index}`}>
+              {part}
+              {index < array.length - 1 ? <CaretRight size={10} /> : null}
+            </span>
+          ))}
+        </div>
+        <div className="file-view__meta">
+          <span><GitBranch size={12} />{branch?.name}</span>
+          {commit ? <span><GitCommit size={12} />{commit.shortHash}</span> : null}
+          <span>{formatBytes(file.size)}</span>
+          <span>{formatDate(file.updatedAt)}</span>
+          {access?.allowed ? <Badge variant="free">{t('common.free')}</Badge> : <Badge variant="paid"><Lock size={10} />{t('common.subscribersOnly')}</Badge>}
+        </div>
+      </div>
+      {access?.allowed ? (
+        isMarkdown ? (
+          <div className="file-view__markdown"><MarkdownContent markdown={file.content} compact /></div>
+        ) : (
+          <CodeLines content={file.content} filename={file.name} />
+        )
+      ) : (
+        <div className="file-view__locked">
+          <LibraryPlans repository={repository} onSubscribe={onSubscribe} previewMode={previewMode} />
+        </div>
+      )}
+    </article>
+  )
+}
+
+function CodeLines({ content, filename }: { content: string; filename: string }) {
   const { t } = useI18n()
   const lines = content.split('\n')
   return (
-    <div className="code-view">
-      <div className="code-view__header">
+    <div className="file-code">
+      <div className="file-code__head">
         <span>{filename}</span>
-        <span>{t('files.lines', { count: lines.length })}</span>
+        <span>{lines.length} {t('files.linesSuffix')}</span>
       </div>
-      <pre>
-        {lines.map((line, index) => (
-          <span className="code-view__line" key={index}>
-            <span className="code-view__line-number">{index + 1}</span>
-            <span className="code-view__line-content">{line || ' '}</span>
-          </span>
-        ))}
-      </pre>
+      <pre>{lines.map((line, index) => (
+        <span className="file-code__line" key={index}>
+          <span className="file-code__number">{index + 1}</span>
+          <span className="file-code__content">{line || ' '}</span>
+        </span>
+      ))}</pre>
     </div>
   )
 }
 
-function CommitsPanel({
+function CommitsView({
   repository,
   branches,
   commits,
   files,
-  evaluate,
   boundary,
+  branchFilter,
+  timeFilter,
+  selectedCommit,
+  onSelectCommit,
+  onBack,
   onSubscribe,
   previewMode,
+  evaluate,
   userById,
+  formatDate,
+  formatRelative,
 }: {
   repository: Repository
   branches: Branch[]
   commits: Commit[]
   files: RepositoryFile[]
-  evaluate: (resource: { kind: 'readme' | 'commit' | 'file'; committedAt?: string; path?: string; branchId?: string }) => AccessResult
   boundary: AccessBoundary
+  branchFilter: string
+  timeFilter: string
+  selectedCommit?: Commit
+  onSelectCommit: (commit: Commit) => void
+  onBack: () => void
   onSubscribe: () => void
   previewMode: boolean
+  evaluate: (resource: { kind: 'readme' | 'commit' | 'file'; committedAt?: string; path?: string }) => AccessResult
   userById: ReturnType<typeof useAppStore>['userById']
+  formatDate: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string
+  formatRelative: (value: string | Date) => string
 }) {
-  const { t, formatDate, formatRelative } = useI18n()
-  const [branchFilter, setBranchFilter] = useState('all')
-  const [timeFilter, setTimeFilter] = useState('all')
-  const [selectedCommitId, setSelectedCommitId] = useState('')
-  const [selectedVersionFile, setSelectedVersionFile] = useState('')
-  const selectedCommit = commits.find((commit) => commit.id === selectedCommitId)
-
-  const now = Date.now()
-  const timeThreshold = (() => {
-    if (timeFilter === '30') return now - 30 * 86_400_000
-    if (timeFilter === '90') return now - 90 * 86_400_000
-    if (timeFilter === '365') return now - 365 * 86_400_000
-    return 0
-  })()
+  const { t } = useI18n()
+  const [openVersionFile, setOpenVersionFile] = useState('')
+  const thresholds: Record<string, number> = { all: 0, '30': 30, '90': 90, '365': 365 }
+  const days = thresholds[timeFilter] ?? 0
+  const threshold = days ? Date.now() - days * 86_400_000 : 0
   const filtered = commits
-    .filter((commit) => (branchFilter === 'all' || commit.branchId === branchFilter) && Date.parse(commit.committedAt) >= timeThreshold)
+    .filter((commit) => (branchFilter === 'all' || commit.branchId === branchFilter) && Date.parse(commit.committedAt) >= threshold)
     .sort((a, b) => Date.parse(b.committedAt) - Date.parse(a.committedAt))
 
-  const getCommitAccess = (commit: Commit): AccessResult =>
-    evaluate({ kind: 'commit', branchId: commit.branchId, committedAt: commit.committedAt })
-
-  const getVersionFileAccess = (file: RepositoryFile, commit: Commit): AccessResult =>
-    file.name === 'README.md'
-      ? evaluate({ kind: 'readme' })
-      : evaluate({ kind: 'file', path: file.path, branchId: commit.branchId, committedAt: commit.committedAt })
-
   useEffect(() => {
-    setSelectedCommitId('')
-    setSelectedVersionFile('')
-  }, [branchFilter, timeFilter, repository.id])
+    setOpenVersionFile('')
+  }, [selectedCommit?.id])
 
   if (selectedCommit) {
-    const access = getCommitAccess(selectedCommit)
+    const access = evaluate({ kind: 'commit', committedAt: selectedCommit.committedAt })
     const author = userById(selectedCommit.authorId)
     const branch = branches.find((item) => item.id === selectedCommit.branchId)
-    const versionFile = selectedVersionFile
-      ? files.find((file) => file.path === selectedVersionFile && file.branchId === selectedCommit.branchId)
+    const versionFile = openVersionFile
+      ? files.find((file) => file.path === openVersionFile && file.branchId === selectedCommit.branchId)
       : undefined
-    const versionAccess = versionFile ? getVersionFileAccess(versionFile, selectedCommit) : undefined
+    const versionAccess = versionFile
+      ? versionFile.path === 'README.md'
+        ? evaluate({ kind: 'readme' })
+        : evaluate({ kind: 'file', path: versionFile.path, committedAt: selectedCommit.committedAt })
+      : undefined
     return (
-      <div className="commits-panel">
-        <button type="button" className="back-link" onClick={() => { setSelectedCommitId(''); setSelectedVersionFile('') }}>
-          <ArrowLeft size={16} />{t('commits.back')}
-        </button>
-        <div className="commit-detail panel">
-          <div className="commit-detail__header">
-            <div className="commit-detail__title">
-              <div className="commit-detail__eyebrow">
-                <Badge variant={access.allowed ? 'free' : 'paid'}>
-                  {access.allowed ? <LockOpen size={12} /> : <Lock size={12} />}
-                  {access.allowed ? t('commits.freeAccess') : t('commits.subscriberOnly')}
-                </Badge>
-                <span><GitBranch size={13} />{branch?.name}</span>
-                <span>{t('commits.versionLabel', { version: selectedCommit.version })}</span>
-              </div>
-              <h1>{selectedCommit.message}</h1>
-              <div className="commit-detail__meta">
-                <img src={author?.avatar} alt="" />
-                <span>{t('commits.meta', { date: formatDate(selectedCommit.committedAt), author: author?.name ?? '' })}</span>
-                {selectedCommit.body ? <span className="commit-detail__body">{selectedCommit.body}</span> : null}
-              </div>
-            </div>
-            <div className="commit-detail__hash">
+      <div className="commit-detail">
+        <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={14} />{t('commits.back')}</button>
+        <div className="commit-detail__head">
+          <div>
+            <div className="commit-detail__eyebrow">
               <code>{selectedCommit.shortHash}</code>
-              <span>{t('commits.commit')}</span>
+              <span>{branch?.name}</span>
+              <span>{selectedCommit.version}</span>
+              {access.allowed ? (
+                <span className="commit-access commit-access--free"><LockOpen size={11} />{t('commits.freeAccess')}</span>
+              ) : (
+                <span className="commit-access commit-access--locked"><Lock size={11} />{t('commits.subscriberOnly')}</span>
+              )}
             </div>
+            <h2>{selectedCommit.message}</h2>
+            <div className="commit-detail__meta">
+              <img src={author?.avatar} alt="" />
+              <span>{author?.name}</span>
+              <span>·</span>
+              <span>{formatDate(selectedCommit.committedAt, { dateStyle: 'long' })}</span>
+              <span>·</span>
+              <span>{formatRelative(selectedCommit.committedAt)}</span>
+            </div>
+            {selectedCommit.body ? <p className="commit-detail__body">{selectedCommit.body}</p> : null}
           </div>
           <div className="commit-detail__stats">
-            <div><span>{t('commits.version')}</span><strong>{selectedCommit.version}</strong></div>
-            <div><span>{t('commits.changed')}</span><strong>{selectedCommit.changedFiles.length}</strong></div>
-            <div><span>{t('commits.additions')}</span><strong className="additions">+{selectedCommit.additions}</strong></div>
-            <div><span>{t('commits.deletions')}</span><strong className="deletions">−{selectedCommit.deletions}</strong></div>
-          </div>
-          {access.allowed ? (
-            <div className="commit-detail__body-area">
-              <div className="section-line-heading">
-                <h3>{t('commits.filesChanged', { count: selectedCommit.changedFiles.length })}</h3>
-                <span>{t('commits.snapshot', { hash: selectedCommit.shortHash })}</span>
-              </div>
-              <div className="changed-files">
-                {selectedCommit.changedFiles.map((path) => (
-                  <button
-                    type="button"
-                    key={path}
-                    className={`changed-file ${selectedVersionFile === path ? 'changed-file--active' : ''}`}
-                    onClick={() => setSelectedVersionFile(path)}
-                  >
-                    <FileCode size={15} />
-                    <span>{path}</span>
-                    <span className="changed-file__meta">{t('commits.viewHistoricalFile')}<ArrowRight size={13} /></span>
-                  </button>
-                ))}
-              </div>
-              {versionFile && versionAccess ? (
-                <div className="historical-file panel">
-                  <div className="historical-file__header">
-                    <div>
-                      <span className="kicker">{t('commits.snapshot', { hash: selectedCommit.shortHash })}</span>
-                      <h3>{versionFile.path}</h3>
-                    </div>
-                    <Badge variant={versionAccess.allowed ? 'free' : 'paid'}>
-                      {versionAccess.allowed ? t('commits.freeAccess') : t('commits.subscriberOnly')}
-                    </Badge>
-                  </div>
-                  {versionAccess.allowed ? (
-                    <>
-                      <CodeView content={versionFile.content} filename={versionFile.name} />
-                      <p className="muted-copy historical-file__note">{t('commits.snapshotDemoNote')}</p>
-                    </>
-                  ) : (
-                    <LockedPreview
-                      title={t('paywall.lockedCommit')}
-                      description={t('paywall.lockedCommitBoundary')}
-                      repository={repository}
-                      onSubscribe={onSubscribe}
-                      previewMode={previewMode}
-                      compact
-                    />
-                  )}
-                </div>
-              ) : selectedVersionFile ? (
-                <p className="muted-copy">{t('commits.noFile')}</p>
-              ) : null}
-            </div>
-          ) : (
-            <LockedPreview
-              title={t('commits.lockedTitle')}
-              description={t('commits.lockedBodyBoundary')}
-              repository={repository}
-              onSubscribe={onSubscribe}
-              previewMode={previewMode}
-              compact
-            />
-          )}
-          <div className="commit-detail__footer">
-            <span>{t('commits.readOnlyNotice')}</span>
-            <span>{formatDate(selectedCommit.committedAt, { dateStyle: 'full' })}</span>
+            <div><span>{t('commits.filesChanged', { count: selectedCommit.changedFiles.length })}</span></div>
+            <div><span className="additions">+{selectedCommit.additions}</span><span className="deletions">−{selectedCommit.deletions}</span></div>
           </div>
         </div>
+
+        <div className="commit-detail__section-title">{t('commits.changedFiles')}</div>
+        <div className="changed-files">
+          {selectedCommit.changedFiles.map((path) => (
+            <button
+              type="button"
+              key={path}
+              className={`changed-file ${openVersionFile === path ? 'changed-file--active' : ''}`}
+              onClick={() => setOpenVersionFile(path)}
+            >
+              <FileCode size={13} />
+              <span>{path}</span>
+              <ArrowRight size={12} />
+            </button>
+          ))}
+        </div>
+        {!access.allowed && !versionFile ? (
+          <div className="commit-detail__locked">
+            <LibraryPlans repository={repository} onSubscribe={onSubscribe} previewMode={previewMode} />
+          </div>
+        ) : null}
+        {versionFile && versionAccess ? (
+          <div className="commit-version">
+            <div className="commit-version__head">
+              <span>{versionFile.path}</span>
+              {versionAccess.allowed ? <Badge variant="free">{t('commits.freeAccess')}</Badge> : <Badge variant="paid"><Lock size={10} />{t('commits.subscriberOnly')}</Badge>}
+            </div>
+            {versionAccess.allowed ? (
+              versionFile.name.endsWith('.md') ? (
+                <div className="file-view__markdown"><MarkdownContent markdown={versionFile.content} compact /></div>
+              ) : (
+                <CodeLines content={versionFile.content} filename={versionFile.name} />
+              )
+            ) : (
+              <div className="commit-version__locked">
+                <LibraryPlans repository={repository} onSubscribe={onSubscribe} previewMode={previewMode} />
+              </div>
+            )}
+            <p className="commit-version__note">{t('commits.snapshotDemoNote')}</p>
+          </div>
+        ) : null}
       </div>
     )
   }
 
   return (
-    <div className="commits-panel">
-      <div className="commits-toolbar">
-        <div>
-          <span className="kicker"><GitCommit size={14} />{t('commits.history')}</span>
-          <h2>{t('commits.current')}: {repository.defaultBranch}</h2>
-          <p>{t('commits.historyBody')}</p>
-          <div className="commits-boundary">
-            {repository.accessModel === 'free' ? (
-              <><LockOpen size={14} />{t('reader.freeRepositoryBadge')}</>
-            ) : (
-              <>
-                <Lock size={14} />
-                {boundary.iso
-                  ? t('commits.boundaryStrip', {
-                      date: formatDate(boundary.iso, { dateStyle: 'medium' }),
-                      free: commits.filter((commit) => isWithinFreeWindow(commit.committedAt, boundary)).length === 1
-                        ? t('reader.freeVersionOne')
-                        : t('reader.freeVersionMany', { count: commits.filter((commit) => isWithinFreeWindow(commit.committedAt, boundary)).length }),
-                      locked: commits.filter((commit) => !isWithinFreeWindow(commit.committedAt, boundary)).length === 1
-                        ? t('reader.subscriberVersionOne')
-                        : t('reader.subscriberVersionMany', { count: commits.filter((commit) => !isWithinFreeWindow(commit.committedAt, boundary)).length }),
-                    })
-                  : t('commits.boundaryNone', { locked: commits.length })}
-              </>
-            )}
-          </div>
-        </div>
-        <div className="commits-toolbar__filters">
-          <label className="select-field select-field--compact">
-            <span>{t('commits.branch')}</span>
-            <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)} aria-label={t('commits.branch')}>
-              <option value="all">{t('commits.allBranches')}</option>
-              {branches.map((branch) => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
-            </select>
-          </label>
-          <label className="select-field select-field--compact">
-            <span>{t('commits.time')}</span>
-            <select value={timeFilter} onChange={(event) => setTimeFilter(event.target.value)} aria-label={t('commits.time')}>
-              <option value="all">{t('commits.allTime')}</option>
-              <option value="30">{t('commits.last30')}</option>
-              <option value="90">{t('commits.last3Months')}</option>
-              <option value="365">{t('commits.lastYear')}</option>
-            </select>
-          </label>
-        </div>
+    <div className="commits">
+      <div className="commits__head">
+        <h2>{t('commits.history')}</h2>
+        <span>{t('commits.filtered', { count: filtered.length })}</span>
       </div>
-
-      {filtered.length > 0 ? (
-        <div className="commit-list panel">
-          <div className="commit-list__header">
-            <span>{t('commits.filtered', { count: filtered.length })}</span>
-            <span>{t('commits.access')}</span>
-          </div>
+      {filtered.length ? (
+        <div className="commit-list">
           {filtered.map((commit) => {
-            const access = getCommitAccess(commit)
+            const access = evaluate({ kind: 'commit', committedAt: commit.committedAt })
             const author = userById(commit.authorId)
             const branch = branches.find((item) => item.id === commit.branchId)
             return (
-              <button
-                type="button"
-                key={commit.id}
-                className="commit-row"
-                onClick={() => { setSelectedCommitId(commit.id); setSelectedVersionFile('') }}
-              >
+              <button type="button" key={commit.id} className="commit-row" onClick={() => onSelectCommit(commit)}>
                 <span className="commit-row__date">
-                  <strong>{formatDate(commit.committedAt, { month: 'short', day: 'numeric' })}</strong>
+                  <strong>{formatDate(commit.committedAt, { month: 'short', day: 'numeric', year: 'numeric' })}</strong>
                   <small>{formatRelative(commit.committedAt)}</small>
                 </span>
                 <span className="commit-row__main">
@@ -1251,115 +978,93 @@ function CommitsPanel({
                   <span className="commit-row__meta">
                     <img src={author?.avatar} alt="" />
                     {author?.name}
-                    <i>·</i>
                     <code>{commit.shortHash}</code>
-                    <i>·</i>
-                    <span><GitBranch size={12} />{branch?.name}</span>
-                    <i>·</i>
+                    <span><GitBranch size={11} />{branch?.name}</span>
                     <span>{t('commits.filesChanged', { count: commit.changedFiles.length })}</span>
+                    {access.allowed ? null : <span className="commit-row__lock"><Lock size={10} />{t('commits.subscriberOnly')}</span>}
                   </span>
                 </span>
-                <span className="commit-row__stats">
+                <span className="commit-row__diff">
                   <span className="additions">+{commit.additions}</span>
                   <span className="deletions">−{commit.deletions}</span>
-                  <span className="commit-row__version">{commit.version}</span>
                 </span>
-                <span className={`commit-row__access ${access.allowed ? 'commit-row__access--free' : 'commit-row__access--locked'}`}>
-                  {access.allowed ? <LockOpen size={14} /> : <Lock size={14} />}
+                <span className={`commit-access ${access.allowed ? 'commit-access--free' : 'commit-access--locked'}`}>
+                  {access.allowed ? <LockOpen size={11} /> : <Lock size={11} />}
                   {access.allowed ? t('commits.freeAccess') : t('commits.subscriberOnly')}
                 </span>
-                <ArrowRight size={16} className="commit-row__arrow" />
               </button>
             )
           })}
         </div>
       ) : (
-        <EmptyState
-          icon={<GitCommit size={25} />}
-          title={t('commits.noCommits')}
-          body={t('commits.noCommitsBody')}
-        />
+        <EmptyState icon={<GitCommit size={22} />} title={t('commits.noCommits')} body={t('commits.noCommitsBody')} />
       )}
-      <div className="commits-note"><ShieldCheck size={15} />{t('commits.historyBody')}</div>
+      <p className="commits__note"><ShieldCheck size={13} />{t('commits.historyBody')}</p>
     </div>
   )
 }
 
-function AboutPanel({ repository, plans, boundary }: { repository: Repository; plans: SubscriptionPlan[]; boundary: AccessBoundary }) {
+function AboutView({ repository, boundary, plans }: { repository: Repository; boundary: AccessBoundary; plans: SubscriptionPlan[] }) {
   const { userById } = useAppStore()
   const { t, formatDate, formatNumber, formatCurrency } = useI18n()
   const publisher = userById(repository.publisherId)
   return (
-    <div className="about-panel">
-      <div className="about-hero panel">
-        <div>
-          <span className="kicker">{t('about.title')}</span>
-          <h1>{t('about.repositoryOverview')}</h1>
-          <p>{repository.description}</p>
+    <div className="about">
+      <section className="about__section">
+        <h2>{t('about.title')}</h2>
+        <p>{repository.description}</p>
+        <div className="about__topics">
+          {repository.topics.map((topic) => <span className="topic-chip topic-chip--sm" key={topic}>{topic}</span>)}
         </div>
-        <img src={repository.avatar} alt="" />
-      </div>
-      <div className="about-grid">
-        <section className="panel about-card">
-          <div className="about-card__heading"><Info size={19} /><h2>{t('about.description')}</h2></div>
-          <p>{repository.description}</p>
-          <div className="about-topics">
-            {repository.topics.map((topic) => <span className="topic-chip" key={topic}>{topic}</span>)}
-          </div>
-        </section>
-        <section className="panel about-card">
-          <div className="about-card__heading"><Users size={19} /><h2>{t('about.publisher')}</h2></div>
-          <Link to={`/publishers/${publisher?.username}`} className="about-publisher">
-            <img src={publisher?.avatar} alt="" />
-            <div>
-              <strong>{publisher?.name}</strong>
-              <span>@{publisher?.username}</span>
-            </div>
-            <ArrowRight size={16} />
-          </Link>
-          <p>{publisher?.bio}</p>
-        </section>
-        <section className="panel about-card">
-          <div className="about-card__heading"><CalendarBlank size={19} /><h2>{t('about.dates')}</h2></div>
-          <dl className="summary-list summary-list--compact">
-            <div><dt>{t('about.created')}</dt><dd>{formatDate(repository.createdAt)}</dd></div>
-            <div><dt>{t('about.updated')}</dt><dd>{formatDate(repository.updatedAt)}</dd></div>
-            <div><dt>{t('about.published')}</dt><dd>{formatDate(repository.publishedAt)}</dd></div>
-          </dl>
-        </section>
-        <section className="panel about-card">
-          <div className="about-card__heading"><GitBranch size={19} /><h2>{t('about.defaultBranch')} & {t('about.license')}</h2></div>
-          <dl className="summary-list summary-list--compact">
-            <div><dt>{t('about.defaultBranch')}</dt><dd><code>{repository.defaultBranch}</code></dd></div>
-            <div><dt>{t('about.license')}</dt><dd>{repository.license}</dd></div>
-            <div><dt>{t('about.accessModel')}</dt><dd>{repository.accessModel === 'paid' ? t('common.paidPublication') : t('common.freePublication')}</dd></div>
-            <div><dt>{t('about.visibility')}</dt><dd>{repository.visibility === 'private' ? t('common.private') : t('common.public')}</dd></div>
-            <div><dt>{t('about.videoIntroduction')}</dt><dd><Badge variant="demo">{t('about.future')}</Badge></dd></div>
-            <div><dt>{t('about.freeAccessThrough')}</dt><dd>{repository.accessModel === 'free' ? t('about.everythingFree') : boundary.iso ? formatDate(boundary.iso) : t('access.noBoundary')}</dd></div>
-          </dl>
-        </section>
-      </div>
-      <section className="panel about-stats">
-        <div className="about-card__heading"><Users size={19} /><h2>{t('about.stats')}</h2></div>
-        <div className="about-stats__grid">
-          <div><span>{t('about.subscribers')}</span><strong>{formatNumber(repository.subscriberCount)}</strong></div>
-          <div><span>{t('about.commits')}</span><strong>{formatNumber(repository.commitCount)}</strong></div>
-          <div><span>{t('about.files')}</span><strong>{formatNumber(repository.fileCount)}</strong></div>
+      </section>
+      <section className="about__section">
+        <h3>{t('about.publisher')}</h3>
+        <Link to={`/publishers/${publisher?.username}`} className="about__publisher">
+          <img src={publisher?.avatar} alt="" />
+          <span>
+            <strong>{publisher?.name}</strong>
+            <small>@{publisher?.username}</small>
+          </span>
+          <ArrowUpRight size={14} />
+        </Link>
+        <p className="about__bio">{excerptFromMarkdown(publisher?.bio ?? '', 200)}</p>
+      </section>
+      <section className="about__section">
+        <h3>{t('about.repository')}</h3>
+        <dl className="about__dl">
+          <div><dt>{t('about.defaultBranch')}</dt><dd><code>{repository.defaultBranch}</code></dd></div>
+          <div><dt>{t('about.license')}</dt><dd>{repository.license}</dd></div>
+          <div><dt>{t('about.created')}</dt><dd>{formatDate(repository.createdAt)}</dd></div>
+          <div><dt>{t('about.updated')}</dt><dd>{formatDate(repository.updatedAt)}</dd></div>
+          <div><dt>{t('about.freeAccessThrough')}</dt><dd>{repository.accessModel === 'free' ? t('about.everythingFree') : boundary.iso ? formatDate(boundary.iso) : t('access.noBoundary')}</dd></div>
+          <div><dt>{t('about.videoIntroduction')}</dt><dd><Badge variant="demo">{t('about.future')}</Badge></dd></div>
+        </dl>
+      </section>
+      <section className="about__section">
+        <h3>{t('about.stats')}</h3>
+        <div className="about__stats">
           <div><span>{t('about.views')}</span><strong>{formatNumber(repository.stats.views)}</strong></div>
           <div><span>{t('about.readers')}</span><strong>{formatNumber(repository.stats.readers)}</strong></div>
+          <div><span>{t('about.commits')}</span><strong>{formatNumber(repository.commitCount)}</strong></div>
+          <div><span>{t('about.files')}</span><strong>{formatNumber(repository.fileCount)}</strong></div>
+          <div><span>{t('about.subscribers')}</span><strong>{formatNumber(repository.subscriberCount)}</strong></div>
           <div><span>{t('about.averageCompletion')}</span><strong>{formatPercent(repository.stats.completionRate)}</strong></div>
         </div>
-        <p className="about-stats__note">{t('about.statsNote')}</p>
       </section>
-      <div className="about-plans">
-        {plans.map((plan) => (
-          <div className="about-plan panel" key={plan.id}>
-            <span>{plan.billingCycle === 'yearly' ? t('common.yearly') : t('common.monthly')}</span>
-            <strong>{formatCurrency(plan.price, plan.currency)} <span>{plan.billingCycle === 'yearly' ? t('common.perYear') : t('common.perMonth')}</span></strong>
-            <p>{plan.description}</p>
+      {plans.length ? (
+        <section className="about__section">
+          <h3>{t('access.pricingTitle')}</h3>
+          <div className="about__plans">
+            {plans.map((plan) => (
+              <div className="about__plan" key={plan.id}>
+                <span>{plan.billingCycle === 'monthly' ? t('common.monthly') : t('common.yearly')}</span>
+                <strong>{formatCurrency(plan.price, plan.currency)}<small>{plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}</small></strong>
+                {plan.description ? <p>{plan.description}</p> : null}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </section>
+      ) : null}
     </div>
   )
 }

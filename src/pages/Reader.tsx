@@ -114,9 +114,9 @@ export function RepositoryReaderView({
   const [selectedCommitId, setSelectedCommitId] = useState('')
   const [branchFilter, setBranchFilter] = useState('all')
   const [timeFilter, setTimeFilter] = useState('all')
-  const [treeOpen, setTreeOpen] = useState(false)
-  const [tocOpen, setTocOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
   const [activeHeading, setActiveHeading] = useState('')
+  const [forceTree, setForceTree] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
 
   const commitById = useMemo(() => new Map(commits.map((commit) => [commit.id, commit])), [commits])
@@ -152,29 +152,49 @@ export function RepositoryReaderView({
   const lockedCount = commits.length - visibleFreeCommits
   void freeCommitCount
 
+  const headingForToc = readmeHeadings.filter((heading) => heading.level <= 3)
+  const fileIsMarkdown = Boolean(
+    selectedFile &&
+    selectedFile.path !== 'README.md' &&
+    selectedFile.name.endsWith('.md') &&
+    fileAccess(selectedFile).allowed,
+  )
+  const fileHeadings = useMemo(
+    () => (fileIsMarkdown && selectedFile ? extractHeadings(selectedFile.content).filter((heading) => heading.level <= 3) : []),
+    [fileIsMarkdown, selectedFile],
+  )
+  const railKind: 'toc' | 'file-toc' | 'tree' | 'none' = privateBlocked
+    ? 'none'
+    : tab === 'readme'
+      ? (readmeAllowed && headingForToc.length ? 'toc' : 'none')
+      : tab === 'files'
+        ? (fileIsMarkdown && !forceTree ? 'file-toc' : 'tree')
+        : 'none'
+
   useEffect(() => {
     setTab('readme')
     setBranchId(defaultBranch?.id ?? '')
     setSelectedPath('')
     setSelectedCommitId('')
-    setSelectedPath('')
+    setForceTree(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repository.id])
 
   useEffect(() => {
-    if (tab !== 'readme') setActiveHeading('')
-  }, [tab])
+    setActiveHeading('')
+  }, [railKind, selectedPath, tab])
 
   useEffect(() => {
-    if (tab !== 'readme') return
+    if (railKind !== 'toc' && railKind !== 'file-toc') return
+    const list = railKind === 'toc' ? headingForToc : fileHeadings
     const onScroll = () => {
-      const headings = readmeHeadings
+      const headings = list
         .map((heading) => document.getElementById(heading.id))
         .filter((element): element is HTMLElement => Boolean(element))
       if (!headings.length) return
       let current = headings[0].id
       for (const heading of headings) {
-        if (heading.getBoundingClientRect().top <= 140) current = heading.id
+        if (heading.getBoundingClientRect().top <= 180) current = heading.id
         else break
       }
       setActiveHeading(current)
@@ -182,17 +202,19 @@ export function RepositoryReaderView({
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [tab, readmeHeadings])
+  }, [railKind, headingForToc, fileHeadings])
 
   const openFile = (file: RepositoryFile) => {
     if (file.path === 'README.md') {
       setTab('readme')
       setSelectedPath('')
+      setForceTree(false)
     } else {
       setSelectedPath(file.path)
       setTab('files')
+      setForceTree(!file.name.endsWith('.md'))
     }
-    setTreeOpen(false)
+    setPanelOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -204,11 +226,10 @@ export function RepositoryReaderView({
 
   const selectTab = (next: ReaderTab) => {
     setTab(next)
-    if (next === 'files' && !selectedPath) {
-      const firstFile = branchFiles.find((file) => file.type === 'file' && file.path !== 'README.md')
-      if (firstFile) setSelectedPath(firstFile.path)
-    }
-    if (next === 'commits') setSelectedCommitId('')
+    setSelectedCommitId(next === 'commits' ? '' : selectedCommitId)
+    // Entering Files shows the file tree; a markdown file opens its outline only
+    // after the reader explicitly picks it.
+    setForceTree(true)
   }
 
   const handleSubscribe = () => {
@@ -238,80 +259,8 @@ export function RepositoryReaderView({
     }
   }
 
-  const headingForToc = readmeHeadings.filter((heading) => heading.level <= 3)
-
-  const renderToc = () => {
-    if (privateBlocked) return null
-    if (tab === 'readme') {
-      if (!readmeAllowed || !headingForToc.length) return null
-      return (
-        <nav className="repo-toc" aria-label={t('reader.onThisPage')}>
-          <span className="repo-toc__title">{t('reader.onThisPage')}</span>
-          {headingForToc.map((heading) => (
-            <button
-              key={heading.id}
-              type="button"
-              className={`repo-toc__link repo-toc__link--h${heading.level} ${activeHeading === heading.id ? 'repo-toc__link--active' : ''}`}
-              onClick={() => document.getElementById(heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            >
-              {heading.text}
-            </button>
-          ))}
-        </nav>
-      )
-    }
-    if (tab === 'files') {
-      if (!selectedFile) return null
-      const commit = commitById.get(selectedFile.lastCommitId)
-      const access = fileAccess(selectedFile)
-      return (
-        <div className="repo-fileinfo">
-          <span className="repo-toc__title">{t('reader.fileInfo')}</span>
-          <dl>
-            <div><dt>{t('files.path')}</dt><dd><code>{selectedFile.path}</code></dd></div>
-            <div><dt>{t('files.branch')}</dt><dd>{activeBranch?.name}</dd></div>
-            <div><dt>{t('files.size')}</dt><dd>{formatBytes(selectedFile.size)}</dd></div>
-            <div><dt>{t('files.lastCommit')}</dt><dd><code>{commit?.shortHash ?? '—'}</code></dd></div>
-            <div><dt>{t('common.access')}</dt><dd>{access.allowed ? t('common.free') : t('common.subscribersOnly')}</dd></div>
-          </dl>
-          <button type="button" className="repo-fileinfo__copy" onClick={() => handleCopyPath(selectedFile.path)}>
-            <Copy size={13} />{t('reader.copyPath')}
-          </button>
-        </div>
-      )
-    }
-    if (tab === 'commits') {
-      return (
-        <div className="repo-commitinfo">
-          <span className="repo-toc__title">{t('commits.filters')}</span>
-          <label className="select-field select-field--block">
-            <span>{t('commits.branch')}</span>
-            <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)}>
-              <option value="all">{t('commits.allBranches')}</option>
-              {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-            </select>
-          </label>
-          <label className="select-field select-field--block">
-            <span>{t('commits.time')}</span>
-            <select value={timeFilter} onChange={(event) => setTimeFilter(event.target.value)}>
-              <option value="all">{t('commits.allTime')}</option>
-              <option value="30">{t('commits.last30')}</option>
-              <option value="90">{t('commits.last3Months')}</option>
-              <option value="365">{t('commits.lastYear')}</option>
-            </select>
-          </label>
-          <div className="repo-commitinfo__boundary">
-            {repository.accessModel === 'free' ? (
-              <><LockOpen size={13} />{t('reader.freeRepositoryBadge')}</>
-            ) : (
-              <><Lock size={13} />{t('commits.boundaryShort', { free: visibleFreeCommits, locked: lockedCount })}</>
-            )}
-          </div>
-          <p className="repo-commitinfo__note">{t('commits.metadataNote')}</p>
-        </div>
-      )
-    }
-    return null
+  const scrollToHeading = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const tree = (
@@ -320,13 +269,47 @@ export function RepositoryReaderView({
       branches={branches}
       files={branchFiles}
       branchId={branchId}
-      onBranchChange={(id) => { setBranchId(id); setSelectedPath('') }}
+      onBranchChange={(id) => { setBranchId(id); setSelectedPath(''); setForceTree(false) }}
       selectedPath={tab === 'files' ? selectedPath : ''}
       onSelectFile={openFile}
       isReadmeActive={tab === 'readme'}
       fileAccess={fileAccess}
     />
   )
+
+  const renderRail = () => {
+    if (railKind === 'none') return null
+    if (railKind === 'tree') return tree
+    const headings = railKind === 'toc' ? headingForToc : fileHeadings
+    return (
+      <div className={railKind === 'file-toc' ? 'repo-file-toc' : ''}>
+        <div className="repo-rail__head">
+          <span className="repo-toc__title">{t('reader.onThisPage')}</span>
+          {railKind === 'file-toc' && selectedFile ? (
+            <button type="button" className="repo-file-toc__back" onClick={() => setForceTree(true)}>
+              <Folder size={12} />
+              {t('reader.backToFiles')}
+            </button>
+          ) : null}
+        </div>
+        {railKind === 'file-toc' && selectedFile ? (
+          <span className="repo-file-toc__file">{selectedFile.path}</span>
+        ) : null}
+        <nav className="repo-toc" aria-label={t('reader.onThisPage')}>
+          {headings.map((heading) => (
+            <button
+              key={heading.id}
+              type="button"
+              className={`repo-toc__link repo-toc__link--h${heading.level} ${activeHeading === heading.id ? 'repo-toc__link--active' : ''}`}
+              onClick={() => { setActiveHeading(heading.id); scrollToHeading(heading.id) }}
+            >
+              {heading.text}
+            </button>
+          ))}
+        </nav>
+      </div>
+    )
+  }
 
   return (
     <div className="repo-view">
@@ -433,12 +416,10 @@ export function RepositoryReaderView({
           </button>
         ))}
         <span className="repo-tabs__spacer" />
-        <button type="button" className="repo-tabs__mobile" onClick={() => setTreeOpen(true)}>
-          <Folder size={14} />{t('reader.filesTree')}
-        </button>
-        {tab === 'readme' && headingForToc.length ? (
-          <button type="button" className="repo-tabs__mobile" onClick={() => setTocOpen(true)}>
-            <FileText size={14} />{t('reader.onThisPage')}
+        {railKind !== 'none' ? (
+          <button type="button" className="repo-tabs__mobile" onClick={() => setPanelOpen(true)}>
+            {railKind === 'tree' ? <Folder size={14} /> : <FileText size={14} />}
+            {railKind === 'tree' ? t('reader.filesTree') : t('reader.onThisPage')}
           </button>
         ) : null}
       </nav>
@@ -458,7 +439,7 @@ export function RepositoryReaderView({
           </div>
         </div>
       ) : (
-        <div className={`repo-body ${renderToc() ? '' : 'repo-body--no-toc'}`}>
+        <div className={`repo-body ${railKind === 'none' ? 'repo-body--single' : 'repo-body--with-rail'}`}>
           <div className="repo-content" ref={contentRef}>
             {tab === 'readme' ? (
               <ReadmeView
@@ -496,6 +477,8 @@ export function RepositoryReaderView({
                 boundary={boundary}
                 branchFilter={branchFilter}
                 timeFilter={timeFilter}
+                onBranchFilter={setBranchFilter}
+                onTimeFilter={setTimeFilter}
                 selectedCommit={selectedCommit}
                 onSelectCommit={openCommit}
                 onBack={() => setSelectedCommitId('')}
@@ -510,33 +493,19 @@ export function RepositoryReaderView({
             {tab === 'about' ? <AboutView repository={repository} boundary={boundary} plans={plans} /> : null}
           </div>
 
-          <aside className="repo-tree-rail">{tree}</aside>
-          {renderToc() ? <aside className="repo-toc-rail">{renderToc()}</aside> : null}
+          {railKind !== 'none' ? <aside className="repo-rail">{renderRail()}</aside> : null}
         </div>
       )}
 
-      {treeOpen ? (
-        <div className="drawer" role="dialog" aria-label={t('reader.filesTree')}>
-          <button type="button" className="drawer__scrim" aria-label={t('common.close')} onClick={() => setTreeOpen(false)} />
-          <div className="drawer__panel drawer__panel--left">
+      {panelOpen ? (
+        <div className="drawer" role="dialog" aria-label={railKind === 'tree' ? t('reader.filesTree') : t('reader.onThisPage')}>
+          <button type="button" className="drawer__scrim" aria-label={t('common.close')} onClick={() => setPanelOpen(false)} />
+          <div className={`drawer__panel ${railKind === 'tree' ? 'drawer__panel--left' : ''}`}>
             <div className="drawer__head">
-              <strong>{t('reader.filesTree')}</strong>
-              <button type="button" onClick={() => setTreeOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
+              <strong>{railKind === 'tree' ? t('reader.filesTree') : t('reader.onThisPage')}</strong>
+              <button type="button" onClick={() => setPanelOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
             </div>
-            {tree}
-          </div>
-        </div>
-      ) : null}
-
-      {tocOpen ? (
-        <div className="drawer" role="dialog" aria-label={t('reader.onThisPage')}>
-          <button type="button" className="drawer__scrim" aria-label={t('common.close')} onClick={() => setTocOpen(false)} />
-          <div className="drawer__panel">
-            <div className="drawer__head">
-              <strong>{t('reader.onThisPage')}</strong>
-              <button type="button" onClick={() => setTocOpen(false)} aria-label={t('common.close')}><X size={16} /></button>
-            </div>
-            {renderToc()}
+            {renderRail()}
           </div>
         </div>
       ) : null}
@@ -827,6 +796,8 @@ function CommitsView({
   boundary,
   branchFilter,
   timeFilter,
+  onBranchFilter,
+  onTimeFilter,
   selectedCommit,
   onSelectCommit,
   onBack,
@@ -844,6 +815,8 @@ function CommitsView({
   boundary: AccessBoundary
   branchFilter: string
   timeFilter: string
+  onBranchFilter: (value: string) => void
+  onTimeFilter: (value: string) => void
   selectedCommit?: Commit
   onSelectCommit: (commit: Commit) => void
   onBack: () => void
@@ -862,6 +835,8 @@ function CommitsView({
   const filtered = commits
     .filter((commit) => (branchFilter === 'all' || commit.branchId === branchFilter) && Date.parse(commit.committedAt) >= threshold)
     .sort((a, b) => Date.parse(b.committedAt) - Date.parse(a.committedAt))
+  const freeCount = commits.filter((commit) => evaluate({ kind: 'commit', committedAt: commit.committedAt }).allowed).length
+  const lockedCount = commits.length - freeCount
 
   useEffect(() => {
     setOpenVersionFile('')
@@ -959,7 +934,34 @@ function CommitsView({
     <div className="commits">
       <div className="commits__head">
         <h2>{t('commits.history')}</h2>
-        <span>{t('commits.filtered', { count: filtered.length })}</span>
+        <div className="commits__controls">
+          <label className="select-field select-field--compact">
+            <span>{t('commits.branch')}</span>
+            <select value={branchFilter} onChange={(event) => onBranchFilter(event.target.value)} aria-label={t('commits.branch')}>
+              <option value="all">{t('commits.allBranches')}</option>
+              {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+            </select>
+          </label>
+          <label className="select-field select-field--compact">
+            <span>{t('commits.time')}</span>
+            <select value={timeFilter} onChange={(event) => onTimeFilter(event.target.value)} aria-label={t('commits.time')}>
+              <option value="all">{t('commits.allTime')}</option>
+              <option value="30">{t('commits.last30')}</option>
+              <option value="90">{t('commits.last3Months')}</option>
+              <option value="365">{t('commits.lastYear')}</option>
+            </select>
+          </label>
+          <span className="commits__count">{t('commits.filtered', { count: filtered.length })}</span>
+        </div>
+      </div>
+      <div className="commits__boundary-note">
+        {repository.accessModel === 'free' ? (
+          <><LockOpen size={12} />{t('reader.freeRepositoryBadge')}</>
+        ) : (
+          <><Lock size={12} />{t('commits.boundaryShort', { free: freeCount, locked: lockedCount })}</>
+        )}
+        <span>·</span>
+        <span>{t('commits.metadataNote')}</span>
       </div>
       {filtered.length ? (
         <div className="commit-list">
@@ -1034,9 +1036,12 @@ function AboutView({ repository, boundary, plans }: { repository: Repository; bo
         <dl className="about__dl">
           <div><dt>{t('about.defaultBranch')}</dt><dd><code>{repository.defaultBranch}</code></dd></div>
           <div><dt>{t('about.license')}</dt><dd>{repository.license}</dd></div>
+          <div><dt>{t('about.accessModel')}</dt><dd>{repository.accessModel === 'paid' ? t('common.paidPublication') : t('common.freePublication')}</dd></div>
+          <div><dt>{t('about.visibility')}</dt><dd>{repository.visibility === 'private' ? t('common.private') : t('common.public')}</dd></div>
           <div><dt>{t('about.created')}</dt><dd>{formatDate(repository.createdAt)}</dd></div>
           <div><dt>{t('about.updated')}</dt><dd>{formatDate(repository.updatedAt)}</dd></div>
           <div><dt>{t('about.freeAccessThrough')}</dt><dd>{repository.accessModel === 'free' ? t('about.everythingFree') : boundary.iso ? formatDate(boundary.iso) : t('access.noBoundary')}</dd></div>
+          <div><dt>{t('access.readmeAlwaysFreeRow')}</dt><dd>{t('access.alwaysFree')}</dd></div>
           <div><dt>{t('about.videoIntroduction')}</dt><dd><Badge variant="demo">{t('about.future')}</Badge></dd></div>
         </dl>
       </section>

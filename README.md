@@ -24,8 +24,8 @@ the README is the repository's own introduction, the commit history is its versi
 subscription unlocks versions after a single free-access boundary.
 
 The interface follows a quiet, technical design system: top navigation for the Reader Space, a
-Bluesky-style Discover feed with a compact rail, a GitHub-like repository page, and a three-column
-reading workspace (content · file tree · table of contents).
+Bluesky-style Discover feed with a compact rail, and a GitHub-like repository page with one
+contextual side panel.
 
 | Area | Routes |
 | --- | --- |
@@ -38,12 +38,17 @@ reading workspace (content · file tree · table of contents).
 - Repository header: `owner / repository-name`, description, topics, default branch, commits,
   subscribers, free/paid, free boundary, subscribe / share / more.
 - Tabs: README, Files, Commits, About.
-- Three columns: README or file/commit content, a sticky file tree on the right (branch selector,
-  expandable directories, lock icons for subscriber-only files), and a sticky "On this page"
-  outline generated from README headings with scroll-spy highlighting.
-- README renders as technical documentation: 760px measure, compact headings, tables, code blocks
+- One sticky side panel whose content follows the current view:
+  - README → an "On this page" outline generated from the README headings, with scroll-spy.
+  - Files → the file tree (branch selector, expandable directories, lock icons for subscriber-only
+    files). Choosing a markdown file swaps the panel for that file's outline and a "Back to files"
+    link; choosing any other file keeps the tree.
+  - Commits and About → no panel; they use the full content width, with commit filters in the
+    content header.
+- README renders as technical documentation: 820px measure, compact headings, tables, code blocks
   with language label and copy action, images, task lists, and KaTeX math.
-- On tablet the outline is hidden; on mobile both the file tree and outline open as drawers.
+- The panel becomes a drawer on tablet/mobile; a single button in the tab bar opens whatever the
+  current panel would show.
 
 ### Access & Pricing
 

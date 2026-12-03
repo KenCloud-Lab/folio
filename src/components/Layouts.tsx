@@ -201,6 +201,7 @@ function ReaderMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
 export function ReaderLayout() {
   const location = useLocation()
   const isPublicPage = /^\/(r|publishers)\//.test(location.pathname)
+  const isRepositoryPage = /^\/r\//.test(location.pathname)
   const [moreOpen, setMoreOpen] = useState(false)
   useEffect(() => {
     setMoreOpen(false)
@@ -215,7 +216,7 @@ export function ReaderLayout() {
     <div className={`reader-shell ${isPublicPage ? 'reader-shell--public' : ''}`}>
       {isPublicPage ? null : <ReaderSidebar />}
       <div className="reader-main">
-        <main className="page page--reader">
+        <main className={`page page--reader ${isRepositoryPage ? 'page--repo' : ''}`}>
           <Outlet />
         </main>
       </div>

@@ -1813,3 +1813,19 @@ a { color: inherit; }
   .repo-header__free { display: none; }
   .repo-bar__actions { gap: 4px; }
 }
+
+/* Keep the top breathing room inside the sticky repository header so the
+   logo/owner/title never move when details expand, collapse, or the page scrolls. */
+.page--repo { padding-top: 0; }
+.repo-head { padding-top: 32px; }
+.markdown .md-h1,
+.markdown .md-h2,
+.markdown .md-h3 { scroll-margin-top: 132px; }
+@media (max-width: 1356px) {
+  .page--repo { padding-top: 0; }
+  .repo-head { padding-top: 28px; }
+}
+@media (max-width: 820px) {
+  .page--repo { padding-top: 0; }
+  .repo-head { padding-top: 18px; }
+}

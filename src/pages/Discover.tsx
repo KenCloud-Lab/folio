@@ -1,53 +1,35 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
-  ArrowRight,
-  ArrowUpRight,
-  BookmarkSimple,
   Check,
-  GitBranch,
-  GitCommit,
-  Lock,
-  LockOpen,
+  FunnelSimple,
   MagnifyingGlass,
   Plus,
-  Users,
+  X,
 } from '@phosphor-icons/react'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
-import { useSubscribeModal } from '../components/SubscribeDialog'
-import { Badge, EmptyState, useToast } from '../components/ui'
-import { getEntitledSubscription, resolveAccessBoundary, isWithinFreeWindow } from '../lib/access'
-import { excerptFromMarkdown } from '../lib/text'
+import { FeedItem } from '../components/FeedItem'
+import { EmptyState, useToast } from '../components/ui'
 
-type FeedTab = 'recommended' | 'popular' | 'latest' | 'updated'
+type FeedTab = 'recommended' | 'popular' | 'latest'
 type AccessFilter = 'all' | 'free' | 'paid'
-
-const FEED_TABS: Array<{ id: FeedTab; key: string }> = [
-  { id: 'recommended', key: 'discover.tabRecommended' },
-  { id: 'popular', key: 'discover.tabPopular' },
-  { id: 'latest', key: 'discover.tabLatest' },
-  { id: 'updated', key: 'discover.tabUpdated' },
-]
 
 export function DiscoverPage() {
   const {
     db,
     currentUser,
     userById,
-    subscriptionsForCurrentUser,
-    toggleReadingList,
     followingPublisherIds,
     toggleFollowPublisher,
-    policyForRepository,
-    commitsForRepository,
   } = useAppStore()
-  const { t, formatDate, formatRelative, formatNumber } = useI18n()
-  const { openSubscribe } = useSubscribeModal()
+  const { t, formatNumber } = useI18n()
   const { toast } = useToast()
+  const navigate = useNavigate()
   const [tab, setTab] = useState<FeedTab>('recommended')
   const [topic, setTopic] = useState('')
   const [access, setAccess] = useState<AccessFilter>('all')
+  const [query, setQuery] = useState('')
 
   const publicRepos = useMemo(
     () => db.repositories.filter((repository) => repository.visibility === 'public' && repository.status === 'published'),
@@ -58,10 +40,6 @@ export function DiscoverPage() {
     publicRepos.forEach((repository) => repository.topics.forEach((item) => counts.set(item, (counts.get(item) ?? 0) + 1)))
     return [...counts.entries()].sort((a, b) => b[1] - a[1])
   }, [publicRepos])
-  const publishers = useMemo(
-    () => db.users.filter((user) => user.role !== 'reader'),
-    [db.users],
-  )
 
   const feed = useMemo(() => {
     let list = publicRepos.filter((repository) =>
@@ -70,23 +48,23 @@ export function DiscoverPage() {
     )
     if (tab === 'popular') list = [...list].sort((a, b) => b.subscriberCount - a.subscriberCount)
     else if (tab === 'latest') list = [...list].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-    else if (tab === 'updated') list = [...list].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     else list = [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.stats.readers - a.stats.readers)
     return list
   }, [publicRepos, access, topic, tab])
 
-  const currentSubscriptions = subscriptionsForCurrentUser()
-  const readingListIds = new Set(db.readingList.filter((item) => item.userId === currentUser.id).map((item) => item.repositoryId))
-  const topPublishers = [...publishers]
+  const publishers = db.users.filter((user) => user.role !== 'reader' && user.id !== currentUser.id)
+  const popularPublishers = publishers
     .map((publisher) => ({
       publisher,
-      subscribers: publicRepos.filter((repository) => repository.publisherId === publisher.id).reduce((sum, repository) => sum + repository.subscriberCount, 0),
-      repos: publicRepos.filter((repository) => repository.publisherId === publisher.id).length,
+      followers: db.publisherStats.find((stats) => stats.userId === publisher.id)?.followers ?? 0,
     }))
-    .sort((a, b) => b.subscribers - a.subscribers)
-    .slice(0, 5)
+    .sort((a, b) => b.followers - a.followers)
+    .slice(0, 4)
   const popularRepos = [...publicRepos].sort((a, b) => b.subscriberCount - a.subscriberCount).slice(0, 5)
-  const recentlyUpdated = [...publicRepos].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 5)
+
+  const closeFilter = (element: HTMLElement) => {
+    element.closest('details')?.removeAttribute('open')
+  }
 
   const toggleFollow = (publisherId: string, name: string) => {
     const following = followingPublisherIds.includes(publisherId)
@@ -94,270 +72,174 @@ export function DiscoverPage() {
     toast(following ? t('toast.unfollowed', { name }) : t('toast.followed', { name }), 'success')
   }
 
-  return (
-    <div className="discover-page">
-      <div className="discover-grid">
-        <section className="discover-feed" aria-label={t('nav.discover')}>
-          <header className="discover-header">
-            <div>
-              <h1>{t('discover.feedTitle')}</h1>
-              <p>{t('discover.subtitleSimple')}</p>
-            </div>
-            <div className="segmented segmented--xs">
-              {(['all', 'free', 'paid'] as AccessFilter[]).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`segmented__item ${access === value ? 'segmented__item--active' : ''}`}
-                  onClick={() => setAccess(value)}
-                >
-                  {value === 'all' ? t('common.all') : value === 'free' ? t('common.free') : t('common.paid')}
-                </button>
-              ))}
-            </div>
-          </header>
+  const submitSearch = (event: React.FormEvent) => {
+    event.preventDefault()
+    const value = query.trim()
+    if (value) navigate(`/search?q=${encodeURIComponent(value)}`)
+  }
 
-          <div className="feed-tabs" role="tablist" aria-label={t('discover.feedTabs')}>
-            {FEED_TABS.map((item) => (
+  return (
+    <div className="bfeed-page">
+      <main className="bfeed-main">
+        <div className="bfeed-head">
+          <div className="bfeed-tabs" role="tablist" aria-label={t('discover.feedTabs')}>
+            {([
+              ['recommended', t('discover.tabRecommended')],
+              ['popular', t('discover.tabPopular')],
+              ['latest', t('discover.tabLatest')],
+            ] as Array<[FeedTab, string]>).map(([id, label]) => (
               <button
-                key={item.id}
+                key={id}
                 type="button"
                 role="tab"
-                aria-selected={tab === item.id}
-                className={`feed-tabs__item ${tab === item.id ? 'feed-tabs__item--active' : ''}`}
-                onClick={() => setTab(item.id)}
+                aria-selected={tab === id}
+                className={`bfeed-tabs__item ${tab === id ? 'bfeed-tabs__item--active' : ''}`}
+                onClick={() => setTab(id)}
               >
-                {t(item.key)}
+                {label}
               </button>
             ))}
           </div>
-
-          <div className="feed-topics">
-            <button
-              type="button"
-              className={`topic-chip topic-chip--sm ${!topic ? 'topic-chip--active' : ''}`}
-              onClick={() => setTopic('')}
-            >
-              {t('discover.allTopics')}
-            </button>
-            {topics.slice(0, 12).map(([item, count]) => (
-              <button
-                key={item}
-                type="button"
-                className={`topic-chip topic-chip--sm ${topic === item ? 'topic-chip--active' : ''}`}
-                onClick={() => setTopic(topic === item ? '' : item)}
-              >
-                {item}
-                <span className="topic-chip__count">{count}</span>
-              </button>
-            ))}
-          </div>
-
-          {feed.length ? (
-            <div className="feed-list">
-              {feed.map((repository) => {
-                const publisher = userById(repository.publisherId)
-                const boundary = resolveAccessBoundary(repository, policyForRepository(repository.id), commitsForRepository(repository.id))
-                const entitled = getEntitledSubscription(currentSubscriptions, currentUser.id, repository.id)
-                const isOwner = repository.publisherId === currentUser.id
-                const inList = readingListIds.has(repository.id)
-                const freeCommits = commitsForRepository(repository.id).filter((commit) => isWithinFreeWindow(commit.committedAt, boundary)).length
-                return (
-                  <article className="feed-item" key={repository.id}>
-                    <div className="feed-item__head">
-                      <Link to={`/publishers/${publisher?.username}`} className="feed-item__avatar">
-                        <img src={publisher?.avatar} alt="" />
-                      </Link>
-                      <div className="feed-item__byline">
-                        <Link to={`/publishers/${publisher?.username}`} className="feed-item__publisher">{publisher?.name}</Link>
-                        <span className="feed-item__handle">@{publisher?.username}</span>
-                        <span className="dot-separator">·</span>
-                        <span title={formatDate(repository.updatedAt)}>{formatRelative(repository.updatedAt)}</span>
-                      </div>
-                      <div className="feed-item__head-actions">
-                        <Badge variant={repository.accessModel === 'paid' ? 'paid' : 'free'}>
-                          {repository.accessModel === 'paid' ? t('common.paid') : t('common.free')}
-                        </Badge>
-                        <button
-                          type="button"
-                          className={`feed-bookmark ${inList ? 'feed-bookmark--active' : ''}`}
-                          aria-label={inList ? t('reader.removeFromList') : t('reader.saveToList')}
-                          title={inList ? t('reader.removeFromList') : t('reader.saveToList')}
-                          onClick={() => {
-                            toggleReadingList(repository.id)
-                            toast(inList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
-                          }}
-                        >
-                          <BookmarkSimple size={15} weight={inList ? 'fill' : 'regular'} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="feed-item__title-row">
-                      <Link to={`/r/${repository.slug}`} className="feed-item__title">{repository.name}</Link>
-                      <span className="feed-item__path">{repository.fullName}</span>
-                    </div>
-                    <p className="feed-item__description">{repository.description}</p>
-
-                    <div className="feed-item__content">
-                      <div className="feed-item__excerpt">
-                        <span className="feed-item__excerpt-label">{t('discover.readmeExcerpt')}</span>
-                        <p>{excerptFromMarkdown(repository.readme, 190)}</p>
-                      </div>
-                      {repository.coverImage && (repository.cardStyle === 'cover' || repository.cardStyle === 'data') ? (
-                        <Link to={`/r/${repository.slug}`} className="feed-item__thumb" aria-label={repository.name}>
-                          <img src={repository.coverImage} alt="" />
-                        </Link>
-                      ) : null}
-                    </div>
-
-                    <div className="feed-item__footer">
-                      <div className="feed-item__topics">
-                        {repository.topics.slice(0, 3).map((item) => (
-                          <button key={item} type="button" className="topic-chip topic-chip--sm" onClick={() => setTopic(item)}>
-                            {item}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="feed-item__stats">
-                        <span><GitBranch size={13} />{repository.defaultBranch}</span>
-                        <span><GitCommit size={13} />{formatNumber(repository.commitCount)}</span>
-                        <span><Users size={13} />{formatNumber(repository.subscriberCount)}</span>
-                        {repository.accessModel === 'paid' && boundary.iso ? (
-                          <span className="feed-item__boundary">
-                            <LockOpen size={13} />
-                            {t('discover.freeThroughShort', { count: freeCommits })}
-                          </span>
-                        ) : (
-                          <span className="feed-item__boundary feed-item__boundary--free">
-                            <LockOpen size={13} />{t('discover.allFree')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="feed-item__actions">
-                        {isOwner ? (
-                          <Link to={`/studio/repositories/${repository.slug}`} className="button button--ghost button--sm">
-                            {t('common.owner')}
-                          </Link>
-                        ) : entitled ? (
-                          <Link to={`/r/${repository.slug}`} className="button button--secondary button--sm">
-                            <Check size={13} />{t('common.subscribed')}
-                          </Link>
-                        ) : repository.accessModel === 'free' ? (
-                          <Link to={`/r/${repository.slug}`} className="button button--secondary button--sm">
-                            {t('common.read')} <ArrowRight size={13} />
-                          </Link>
-                        ) : (
-                          <button type="button" className="button button--primary button--sm" onClick={() => openSubscribe(repository.id)}>
-                            <Plus size={13} />{t('common.subscribe')}
-                          </button>
-                        )}
-                        <Link to={`/r/${repository.slug}`} className="feed-item__open" aria-label={t('discover.viewRepository')}>
-                          <ArrowUpRight size={14} />
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
+          <details className="bfeed-filter">
+            <summary>
+              <FunnelSimple size={14} />
+              {t('feed.filter')}
+              {access !== 'all' || topic ? <span className="bfeed-filter__dot" /> : null}
+            </summary>
+            <div className="bfeed-filter__panel">
+              <span className="bfeed-filter__label">{t('feed.access')}</span>
+              <div className="bfeed-filter__options">
+                {(['all', 'free', 'paid'] as AccessFilter[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={access === value ? 'is-active' : ''}
+                    onClick={(event) => {
+                      setAccess(value)
+                      closeFilter(event.currentTarget)
+                    }}
+                  >
+                    {value === 'all' ? t('common.all') : value === 'free' ? t('common.free') : t('common.paid')}
+                  </button>
+                ))}
+              </div>
+              <span className="bfeed-filter__label">{t('feed.topics')}</span>
+              <div className="bfeed-filter__topics">
+                {topics.slice(0, 8).map(([item, count]) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className={topic === item ? 'is-active' : ''}
+                    onClick={(event) => {
+                      setTopic(topic === item ? '' : item)
+                      closeFilter(event.currentTarget)
+                    }}
+                  >
+                    {item}
+                    <span>{count}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : (
-            <EmptyState
-              icon={<MagnifyingGlass size={24} />}
-              title={t('discover.noResults')}
-              body={t('discover.noResultsBody')}
-              action={
-                <button type="button" className="button button--secondary button--sm" onClick={() => { setTopic(''); setAccess('all'); setTab('recommended') }}>
-                  {t('discover.resetFilters')}
-                </button>
-              }
-            />
-          )}
+          </details>
+        </div>
+
+        {topic ? (
+          <div className="bfeed-topic-line">
+            <span>{t('feed.topicLabel', { topic })}</span>
+            <button type="button" onClick={() => setTopic('')}>
+              <X size={12} />{t('feed.clearTopic')}
+            </button>
+          </div>
+        ) : null}
+
+        {feed.length ? (
+          <div className="bfeed-list">
+            {feed.map((repository) => (
+              <FeedItem key={repository.id} repository={repository} onTopicSelect={setTopic} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<MagnifyingGlass size={22} />}
+            title={t('discover.noResults')}
+            body={t('discover.noResultsBody')}
+            action={
+              <button type="button" className="button button--secondary button--sm" onClick={() => { setTopic(''); setAccess('all'); setTab('recommended') }}>
+                {t('discover.resetFilters')}
+              </button>
+            }
+          />
+        )}
+      </main>
+
+      <aside className="bfeed-rail" aria-label={t('discover.trendingTopics')}>
+        <form className="bfeed-search" onSubmit={submitSearch} role="search">
+          <MagnifyingGlass size={14} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('feed.searchPlaceholder')}
+            aria-label={t('feed.searchPlaceholder')}
+          />
+        </form>
+
+        <section className="bfeed-rail__block">
+          <h3>{t('discover.trendingTopics')}</h3>
+          <div className="bfeed-rail__topics">
+            {topics.slice(0, 6).map(([item, count]) => (
+              <button key={item} type="button" onClick={() => setTopic(item)} className={topic === item ? 'is-active' : ''}>
+                <span className="bfeed-rail__hash">#</span>
+                <span className="bfeed-rail__name">{item}</span>
+                <span className="bfeed-rail__count">{count}</span>
+              </button>
+            ))}
+          </div>
         </section>
 
-        <aside className="discover-rail">
-          <section className="rail-block">
-            <header className="rail-block__head"><span>{t('discover.trendingTopics')}</span></header>
-            <div className="rail-topics">
-              {topics.slice(0, 10).map(([item, count]) => (
-                <button key={item} type="button" className="rail-topic" onClick={() => setTopic(item)}>
-                  <span className="rail-topic__hash">#</span>
-                  <span className="rail-topic__name">{item}</span>
-                  <span className="rail-topic__count">{count}</span>
-                </button>
-              ))}
-            </div>
-          </section>
+        <section className="bfeed-rail__block">
+          <h3>{t('discover.popularPublishers')}</h3>
+          <div className="bfeed-rail__people">
+            {popularPublishers.map(({ publisher, followers }) => {
+              const following = followingPublisherIds.includes(publisher.id)
+              return (
+                <div className="bfeed-person" key={publisher.id}>
+                  <Link to={`/publishers/${publisher.username}`} className="bfeed-person__main">
+                    <img src={publisher.avatar} alt="" />
+                    <span>
+                      <strong>{publisher.name}</strong>
+                      <small>{t('common.followers', { count: formatNumber(followers) })}</small>
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    className={`bfeed-follow ${following ? 'bfeed-follow--on' : ''}`}
+                    onClick={() => toggleFollow(publisher.id, publisher.name)}
+                    aria-label={following ? t('publisher.following') : t('publisher.follow')}
+                    title={following ? t('publisher.following') : t('publisher.follow')}
+                  >
+                    {following ? <Check size={12} /> : <Plus size={12} />}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
 
-          <section className="rail-block">
-            <header className="rail-block__head">
-              <span>{t('discover.popularPublishers')}</span>
-              <Link to="/search">{t('common.viewAll')}</Link>
-            </header>
-            <div className="rail-people">
-              {topPublishers.map(({ publisher, subscribers, repos }) => {
-                const following = followingPublisherIds.includes(publisher.id)
-                return (
-                  <div className="rail-person" key={publisher.id}>
-                    <Link to={`/publishers/${publisher.username}`} className="rail-person__main">
-                      <img src={publisher.avatar} alt="" />
-                      <span>
-                        <strong>{publisher.name}</strong>
-                        <small>{t('discover.publisherMeta', { repos, subscribers })}</small>
-                      </span>
-                    </Link>
-                    {publisher.id !== currentUser.id ? (
-                      <button
-                        type="button"
-                        className={`rail-follow ${following ? 'rail-follow--active' : ''}`}
-                        onClick={() => toggleFollow(publisher.id, publisher.name)}
-                        aria-label={following ? t('publisher.following') : t('publisher.follow')}
-                        title={following ? t('publisher.following') : t('publisher.follow')}
-                      >
-                        {following ? <Check size={12} /> : <Plus size={12} />}
-                      </button>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-          </section>
+        <section className="bfeed-rail__block">
+          <h3>{t('discover.popularRepositories')}</h3>
+          <div className="bfeed-rail__repos">
+            {popularRepos.map((repository) => (
+              <Link to={`/r/${repository.slug}`} key={repository.id} className="bfeed-rail__repo">
+                <span className="bfeed-rail__repo-name">{repository.name}</span>
+                <span className="bfeed-rail__repo-meta">{userById(repository.publisherId)?.name}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
 
-          <section className="rail-block">
-            <header className="rail-block__head"><span>{t('discover.popularRepositories')}</span></header>
-            <div className="rail-repos">
-              {popularRepos.map((repository, index) => (
-                <Link to={`/r/${repository.slug}`} key={repository.id} className="rail-repo">
-                  <span className="rail-repo__rank">{index + 1}</span>
-                  <span className="rail-repo__main">
-                    <strong>{repository.name}</strong>
-                    <small>{userById(repository.publisherId)?.name}</small>
-                  </span>
-                  <span className="rail-repo__count">{formatNumber(repository.subscriberCount)}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          <section className="rail-block">
-            <header className="rail-block__head"><span>{t('discover.recentlyUpdated')}</span></header>
-            <div className="rail-updates">
-              {recentlyUpdated.map((repository) => (
-                <Link to={`/r/${repository.slug}`} key={repository.id} className="rail-update">
-                  <img src={repository.avatar} alt="" />
-                  <span className="rail-update__main">
-                    <strong>{repository.name}</strong>
-                    <small>{repository.latestCommit.message}</small>
-                  </span>
-                  <span className="rail-update__time">{formatRelative(repository.updatedAt)}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          <p className="rail-footnote">{t('discover.footerNote')}</p>
-        </aside>
-      </div>
+        <p className="bfeed-rail__note">{t('discover.footerNote')}</p>
+      </aside>
     </div>
   )
 }

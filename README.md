@@ -33,6 +33,20 @@ contextual side panel.
 | Creator Studio | `/studio`, `/studio/repositories`, `/studio/repositories/:slug/:tab`, `/studio/subscribers`, `/studio/earnings`, `/studio/payments` |
 | Repository Preview | `/preview/:slug?identity=visitor\|subscriber` |
 
+### Discover and Following
+
+Both pages are a single continuous stream, not a catalogue of cards.
+
+- **Discover** uses a 680px feed with three tabs (Recommended, Popular, Latest), a lightweight
+  filter menu for access and topics, and a 280px context rail: search, trending topics, popular
+  publishers, popular repositories.
+- **Following** uses the same feed item component, fed by the publishers you follow and sorted by
+  update time. It is deliberately separate from the subscription library.
+- A feed item shows only: publisher, repository name, description, a short README excerpt, up to
+  three topics, free/paid with the monthly price, and one read or subscribe action. No covers,
+  commit counts, branch names, hashes, or subscriber counts.
+- Topic selection filters the stream; the rail stays lightweight with text lists only.
+
 ### Repository page
 
 - Repository header: `owner / repository-name`, description, topics, default branch, commits,

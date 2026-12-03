@@ -27,9 +27,9 @@ npm run build    # type-check + production build
 the README is the repository's own introduction, the commit history is its version record, and the
 subscription unlocks versions after a single free-access boundary.
 
-The interface follows a quiet, technical design system: top navigation for the Reader Space, a
-Bluesky-style Discover feed with a compact rail, and a GitHub-like repository page with one
-contextual side panel.
+The interface follows a quiet, technical design system: a fixed left navigation for the Reader
+Space (no top navigation), a three-column Discover/Following layout, and a GitHub-like repository
+page with one contextual side panel.
 
 | Area | Routes |
 | --- | --- |
@@ -39,13 +39,19 @@ contextual side panel.
 
 ### Discover and Following
 
-Both pages are a single continuous stream, not a catalogue of cards.
+Both pages share one three-column shell: a fixed 256px left sidebar, a 620px continuous feed, and a
+360px context rail. There is no top navigation.
 
-- **Discover** uses a 680px feed with three tabs (Recommended, Popular, Latest), a lightweight
-  filter menu for access and topics, and a 280px context rail: search, trending topics, popular
-  publishers, popular repositories.
+- The left sidebar holds Discover, Following, Search, Subscriptions, then Creator Studio, Profile
+  and Settings, a New repository entry, notifications/language/theme utilities, and the account.
+- **Discover** uses three tabs (Recommended, Popular, Latest), a lightweight filter menu for access
+  and topics, and a context rail with search, trending topics, popular publishers, and popular
+  repositories.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
-  update time. It is deliberately separate from the subscription library.
+  update time. It is deliberately separate from the subscription library. Its rail suggests
+  publishers and repositories instead of repeating the Discover charts.
+- On laptops the sidebar collapses to an icon rail and the right rail narrows; on mobile the
+  sidebar becomes a bottom navigation with a More sheet, and the context rail is hidden.
 - A feed item shows only: publisher, repository name, description, a short README excerpt, up to
   three topics, free/paid with the monthly price, and one read or subscribe action. No covers,
   commit counts, branch names, hashes, or subscriber counts.

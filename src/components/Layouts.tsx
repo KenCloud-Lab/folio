@@ -1,173 +1,258 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  Books,
   ChartLineUp,
   Compass,
   CreditCard,
+  DotsThree,
   Gear,
   MagnifyingGlass,
   Moon,
+  PenNib,
+  Plus,
+  RssSimple,
   Stack,
   Sun,
   Translate,
+  User,
   Users,
   Wallet,
+  X,
 } from '@phosphor-icons/react'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
-import { Avatar, Badge, IconButton } from './ui'
+import { Avatar, Badge, IconButton, useToast } from './ui'
 
-function Logo({ studio = false }: { studio?: boolean }) {
+function SiteLogo({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n()
   return (
-    <Link to={studio ? '/studio' : '/'} className="logo" aria-label={`${t('app.name')} — ${t('app.tagline')}`} title={`${t('app.name')} — ${t('app.tagline')}`}>
-      <span className="logo__mark">{t('app.name')}</span>
-      <span className="logo__dot">.</span>
-      {studio ? <span className="logo__suffix">studio</span> : null}
+    <Link to="/" className="reader-logo" aria-label={`${t('app.name')} — ${t('app.tagline')}`} title={`${t('app.name')} — ${t('app.tagline')}`}>
+      <span className={compact ? 'reader-logo__compact' : 'reader-logo__full'}>{compact ? t('app.name').slice(0, 1) : t('app.name')}</span>
+      <span className="reader-logo__dot">.</span>
     </Link>
   )
 }
 
-function UtilityActions({ notifications = false }: { notifications?: boolean }) {
-  const { db, currentUser, setLocale, setTheme } = useAppStore()
-  const { t, locale } = useI18n()
-  const unreadCount = db.notifications.filter((notification) => notification.userId === currentUser.id && !notification.read).length
-  const dark = db.preferences.theme === 'dark' ||
-    (db.preferences.theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-
+function StudioLogo() {
+  const { t } = useI18n()
   return (
-    <div className="header-actions">
-      <IconButton label={t('settings.language')} onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} className="header-icon">
-        <Translate size={17} />
-      </IconButton>
-      <IconButton label={t('settings.theme')} onClick={() => setTheme(dark ? 'light' : 'dark')} className="header-icon">
-        {dark ? <Sun size={17} /> : <Moon size={17} />}
-      </IconButton>
-      {notifications ? (
-        <Link to="/notifications" className="header-icon header-bell" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
-          <Bell size={18} />
-          {unreadCount > 0 ? <span className="header-bell__dot">{unreadCount > 9 ? '9+' : unreadCount}</span> : null}
-        </Link>
-      ) : null}
-      <Link to="/settings" className="header-avatar" aria-label={t('nav.settings')} title={currentUser.name}>
-        <Avatar src={currentUser.avatar} name={currentUser.name} size="xs" />
-      </Link>
-    </div>
+    <Link to="/studio" className="logo" aria-label={t('app.name')} title={`${t('app.name')} — ${t('app.tagline')}`}>
+      <span className="logo__mark">{t('app.name')}</span>
+      <span className="logo__dot">.</span>
+      <span className="logo__suffix">studio</span>
+    </Link>
   )
 }
 
-const readerNav = [
-  { to: '/', labelKey: 'nav.discover', end: true },
-  { to: '/following', labelKey: 'nav.following' },
-  { to: '/search', labelKey: 'nav.search' },
-  { to: '/subscriptions', labelKey: 'nav.subscriptions' },
+function SiteFooter() {
+  const { t } = useI18n()
+  return (
+    <footer className="site-footer">
+      <div className="site-footer__inner">
+        <span className="site-footer__name">{t('app.name')}</span>
+        <span className="site-footer__tagline">{t('app.tagline')}</span>
+        <span className="site-footer__motto">{t('app.motto')}</span>
+      </div>
+    </footer>
+  )
+}
+
+const primaryNav = [
+  { to: '/', labelKey: 'nav.discover', icon: Compass, end: true },
+  { to: '/following', labelKey: 'nav.following', icon: RssSimple },
+  { to: '/search', labelKey: 'nav.search', icon: MagnifyingGlass },
+  { to: '/subscriptions', labelKey: 'nav.subscriptions', icon: Books },
 ]
 
-function HeaderSearch() {
-  const { t } = useI18n()
+const secondaryNav = [
+  { to: '/studio', labelKey: 'nav.creatorStudio', icon: PenNib },
+  { to: '/publishers/elenachen', labelKey: 'nav.profile', icon: User },
+  { to: '/settings', labelKey: 'nav.settings', icon: Gear },
+]
+
+function ReaderSidebar() {
+  const { db, currentUser, setLocale, setTheme } = useAppStore()
+  const { t, locale } = useI18n()
+  const { toast } = useToast()
   const navigate = useNavigate()
-  const location = useLocation()
-  const [value, setValue] = useState('')
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (location.pathname === '/search') {
-      setValue(new URLSearchParams(location.search).get('q') ?? '')
-    }
-  }, [location.pathname, location.search])
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const query = value.trim()
-    navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search')
-    setOpen(false)
+  const unread = db.notifications.filter((notification) => notification.userId === currentUser.id && !notification.read).length
+  const dark = db.preferences.theme === 'dark' ||
+    (db.preferences.theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const profilePath = `/publishers/${currentUser.username}`
+
+  const startPublishing = () => {
+    toast(t('sidebar.publishHint'), 'info')
+    navigate('/studio/repositories')
   }
-  if (!open) {
-    return (
-      <button type="button" className="header-search-trigger" onClick={() => setOpen(true)} aria-label={t('nav.search')} title={t('nav.search')}>
-        <MagnifyingGlass size={15} />
-        <span>{t('nav.search')}</span>
-        <kbd>/</kbd>
+
+  return (
+    <aside className="reader-sidebar" aria-label={t('nav.readerSpace')}>
+      <div className="reader-sidebar__logo">
+        <SiteLogo />
+        <SiteLogo compact />
+        <p className="reader-sidebar__tagline">{t('app.tagline')}</p>
+      </div>
+
+      <nav className="reader-nav">
+        {primaryNav.map((item) => {
+          const Icon = item.icon
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) => `reader-nav__link ${isActive ? 'reader-nav__link--active' : ''}`}
+              title={t(item.labelKey)}
+            >
+              <Icon size={18} />
+              <span className="reader-nav__label">{t(item.labelKey)}</span>
+            </NavLink>
+          )
+        })}
+        <div className="reader-nav__divider" />
+        {secondaryNav.map((item) => {
+          const Icon = item.icon
+          const to = item.to === '/publishers/elenachen' ? profilePath : item.to
+          return (
+            <NavLink
+              key={item.to}
+              to={to}
+              className={({ isActive }) => `reader-nav__link ${isActive ? 'reader-nav__link--active' : ''}`}
+              title={t(item.labelKey)}
+            >
+              <Icon size={18} />
+              <span className="reader-nav__label">{t(item.labelKey)}</span>
+            </NavLink>
+          )
+        })}
+      </nav>
+
+      <button type="button" className="reader-new" onClick={startPublishing} title={t('sidebar.newRepository')}>
+        <Plus size={15} />
+        <span className="reader-nav__label">{t('sidebar.newRepository')}</span>
       </button>
-    )
+
+      <div className="reader-sidebar__bottom">
+        <div className="reader-utils">
+          <Link to="/notifications" className="reader-util" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
+            <Bell size={17} />
+            {unread > 0 ? <span className="reader-util__badge">{unread > 9 ? '9+' : unread}</span> : null}
+          </Link>
+          <button type="button" className="reader-util" onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} aria-label={t('settings.language')} title={t('settings.language')}>
+            <Translate size={17} />
+          </button>
+          <button type="button" className="reader-util" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t('settings.theme')} title={t('settings.theme')}>
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </div>
+        <Link to={profilePath} className="reader-me" title={currentUser.name}>
+          <Avatar src={currentUser.avatar} name={currentUser.name} size="sm" />
+          <span className="reader-me__copy">
+            <strong>{currentUser.name}</strong>
+            <small>@{currentUser.username}</small>
+          </span>
+        </Link>
+      </div>
+    </aside>
+  )
+}
+
+function ReaderBottomNav({ onMore }: { onMore: () => void }) {
+  const { t } = useI18n()
+  return (
+    <nav className="reader-bottom-nav" aria-label={t('nav.readerSpace')}>
+      {primaryNav.map((item) => {
+        const Icon = item.icon
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) => `reader-bottom-nav__item ${isActive ? 'reader-bottom-nav__item--active' : ''}`}
+          >
+            <Icon size={20} />
+            <span>{t(item.labelKey)}</span>
+          </NavLink>
+        )
+      })}
+      <button type="button" className="reader-bottom-nav__item" onClick={onMore} aria-label={t('nav.more')}>
+        <DotsThree size={22} weight="bold" />
+        <span>{t('nav.more')}</span>
+      </button>
+    </nav>
+  )
+}
+
+function ReaderMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { db, currentUser, setLocale, setTheme } = useAppStore()
+  const { t, locale } = useI18n()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+  const dark = db.preferences.theme === 'dark' ||
+    (db.preferences.theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  if (!open) return null
+  const startPublishing = () => {
+    onClose()
+    toast(t('sidebar.publishHint'), 'info')
+    navigate('/studio/repositories')
   }
   return (
-    <form className="header-search" onSubmit={submit} role="search">
-      <MagnifyingGlass size={15} />
-      <input
-        autoFocus
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        placeholder={t('discover.searchPlaceholder')}
-        aria-label={t('discover.searchLabel')}
-        onBlur={() => { if (!value.trim()) setOpen(false) }}
-      />
-      <kbd>↵</kbd>
-    </form>
+    <div className="reader-more" role="dialog" aria-label={t('nav.more')}>
+      <button type="button" className="reader-more__scrim" aria-label={t('common.close')} onClick={onClose} />
+      <div className="reader-more__sheet">
+        <div className="reader-more__head">
+          <strong>{t('nav.more')}</strong>
+          <button type="button" onClick={onClose} aria-label={t('common.close')}><X size={18} /></button>
+        </div>
+        <button type="button" className="reader-more__link" onClick={startPublishing}><Plus size={17} />{t('sidebar.newRepository')}</button>
+        <Link to="/studio" className="reader-more__link" onClick={onClose}><PenNib size={17} />{t('nav.creatorStudio')}</Link>
+        <Link to={`/publishers/${currentUser.username}`} className="reader-more__link" onClick={onClose}><User size={17} />{t('nav.profile')}</Link>
+        <Link to="/notifications" className="reader-more__link" onClick={onClose}><Bell size={17} />{t('nav.notifications')}</Link>
+        <Link to="/settings" className="reader-more__link" onClick={onClose}><Gear size={17} />{t('nav.settings')}</Link>
+        <div className="reader-more__utils">
+          <button type="button" onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')}>
+            <Translate size={16} />{locale === 'en' ? t('settings.chinese') : t('settings.english')}
+          </button>
+          <button type="button" onClick={() => setTheme(dark ? 'light' : 'dark')}>
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+            {dark ? t('settings.light') : t('settings.dark')}
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 
 export function ReaderLayout() {
-  const { t } = useI18n()
   const location = useLocation()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   useEffect(() => {
-    setMenuOpen(false)
+    setMoreOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname])
+  useEffect(() => {
+    document.body.style.overflow = moreOpen ? 'hidden' : ''
+    return () => { document.body.style.overflow = '' }
+  }, [moreOpen])
+
   return (
-    <div className="app-shell app-shell--reader">
-      <header className="site-header">
-        <div className="site-header__inner">
-          <Logo />
-          <nav className="site-nav" aria-label={t('nav.readerSpace')}>
-            {readerNav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `site-nav__link ${isActive ? 'site-nav__link--active' : ''}`}
-              >
-                {t(item.labelKey)}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="site-header__tools">
-            <HeaderSearch />
-            <Link to="/studio" className="header-studio">
-              {t('nav.creatorStudio')}
-            </Link>
-            <UtilityActions notifications />
-            <button type="button" className="header-menu-button" onClick={() => setMenuOpen((open) => !open)} aria-label={t('nav.openMenu')} aria-expanded={menuOpen}>
-              <span /><span /><span />
-            </button>
-          </div>
-        </div>
-        {menuOpen ? (
-          <div className="header-mobile-menu">
-            {readerNav.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className="header-mobile-menu__link" onClick={() => setMenuOpen(false)}>
-                {t(item.labelKey)}
-              </NavLink>
-            ))}
-            <Link to="/notifications" className="header-mobile-menu__link" onClick={() => setMenuOpen(false)}>{t('nav.notifications')}</Link>
-            <Link to="/studio" className="header-mobile-menu__link" onClick={() => setMenuOpen(false)}>{t('nav.creatorStudio')}</Link>
-            <Link to="/settings" className="header-mobile-menu__link" onClick={() => setMenuOpen(false)}>{t('nav.settings')}</Link>
-          </div>
-        ) : null}
-      </header>
-      <main className="page page--reader">
-        <Outlet />
-      </main>
-      <footer className="site-footer">
-        <div className="site-footer__inner">
-          <span className="site-footer__name">{t('app.name')}</span>
-          <span className="site-footer__tagline">{t('app.tagline')}</span>
-          <span className="site-footer__motto">{t('app.motto')}</span>
-        </div>
-      </footer>
+    <div className="reader-shell">
+      <ReaderSidebar />
+      <div className="reader-main">
+        <main className="page page--reader">
+          <Outlet />
+        </main>
+        <SiteFooter />
+      </div>
+      <ReaderBottomNav onMore={() => setMoreOpen(true)} />
+      <ReaderMoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
     </div>
   )
 }
+
+/* ---------------- Creator Studio ---------------- */
 
 const studioNav = [
   { to: '/studio', labelKey: 'nav.studioOverview', icon: ChartLineUp, end: true },
@@ -177,13 +262,31 @@ const studioNav = [
   { to: '/studio/payments', labelKey: 'nav.paymentSettings', icon: CreditCard },
 ]
 
-export function StudioLayout() {
+function StudioUtilityActions() {
+  const { db, currentUser, setLocale, setTheme } = useAppStore()
   const { t, locale } = useI18n()
-  const { currentUser, repositoriesOwnedByCurrentUser, setLocale, setTheme, db } = useAppStore()
-  const location = useLocation()
-  const [menuOpen, setMenuOpen] = useState(false)
   const dark = db.preferences.theme === 'dark' ||
     (db.preferences.theme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  return (
+    <div className="header-actions">
+      <IconButton label={t('settings.language')} onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} className="header-icon">
+        <Translate size={17} />
+      </IconButton>
+      <IconButton label={t('settings.theme')} onClick={() => setTheme(dark ? 'light' : 'dark')} className="header-icon">
+        {dark ? <Sun size={17} /> : <Moon size={17} />}
+      </IconButton>
+      <Link to="/settings" className="header-avatar" aria-label={t('nav.settings')} title={currentUser.name}>
+        <Avatar src={currentUser.avatar} name={currentUser.name} size="xs" />
+      </Link>
+    </div>
+  )
+}
+
+export function StudioLayout() {
+  const { t } = useI18n()
+  const { currentUser, repositoriesOwnedByCurrentUser } = useAppStore()
+  const location = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
     setMenuOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -192,7 +295,7 @@ export function StudioLayout() {
     <div className="studio-shell">
       <aside className={`studio-sidebar ${menuOpen ? 'studio-sidebar--open' : ''}`}>
         <div className="studio-sidebar__top">
-          <Logo studio />
+          <StudioLogo />
           <p className="studio-sidebar__tagline">{t('app.tagline')}</p>
         </div>
         <nav className="studio-nav" aria-label={t('nav.creatorStudio')}>
@@ -238,14 +341,6 @@ export function StudioLayout() {
             </span>
             <Gear size={14} />
           </Link>
-          <div className="studio-sidebar__utils">
-            <button type="button" onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} aria-label={t('settings.language')}>
-              <Translate size={15} />
-            </button>
-            <button type="button" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={t('settings.theme')}>
-              {dark ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-          </div>
         </div>
       </aside>
       <div className="studio-main">
@@ -259,7 +354,7 @@ export function StudioLayout() {
           </div>
           <div className="studio-topbar__right">
             <Link to="/" className="studio-topbar__reader">{t('nav.backToReader')}</Link>
-            <UtilityActions />
+            <StudioUtilityActions />
           </div>
         </header>
         <div className="studio-mobile-nav">

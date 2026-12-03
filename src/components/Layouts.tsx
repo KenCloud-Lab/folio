@@ -227,6 +227,7 @@ function ReaderMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
 
 export function ReaderLayout() {
   const location = useLocation()
+  const isRepository = /^\/r\//.test(location.pathname)
   const [moreOpen, setMoreOpen] = useState(false)
   useEffect(() => {
     setMoreOpen(false)
@@ -238,8 +239,8 @@ export function ReaderLayout() {
   }, [moreOpen])
 
   return (
-    <div className="reader-shell">
-      <ReaderSidebar />
+    <div className={`reader-shell ${isRepository ? 'reader-shell--repo' : ''}`}>
+      {isRepository ? null : <ReaderSidebar />}
       <div className="reader-main">
         <main className="page page--reader">
           <Outlet />

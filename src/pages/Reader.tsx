@@ -349,7 +349,7 @@ export function RepositoryReaderView({
               title={expanded ? t('reader.collapseDetails') : t('reader.expandDetails')}
             >
               <CaretDown size={15} className={`repo-expand__icon ${expanded ? 'repo-expand__icon--open' : ''}`} />
-              <span className="repo-expand__label">{expanded ? t('reader.collapseDetails') : t('reader.expandDetails')}</span>
+              <span className="repo-expand__label">{t('reader.expandDetails')}</span>
             </button>
             {isOwner ? (
               <Link to={`/studio/repositories/${repository.slug}/access`} className="button button--secondary button--sm">

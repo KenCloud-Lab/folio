@@ -47,11 +47,11 @@ left sidebar entirely so the document can use the full width.
 - The left sidebar starts with the current user's avatar, then Discover, Following, Search,
   Subscriptions and Notifications, followed by Creator Studio, Profile, Settings and a New
   repository entry.
-- The feed header has the two Bluesky-style tabs, Discover and Following. Recommended, Popular and
-  Latest live inside the lightweight filter menu as sort options.
-- The right panel is a rounded, bordered card: search, trending topics, popular publishers and
-  popular repositories, with language/theme above a divider and the XINYUJI wordmark + tagline at
-  the bottom.
+- The feed header has only the two Bluesky-style tabs, Discover and Following. There is no filter
+  control in the feed itself; topics in the context rail drive discovery.
+- The right panel is a stack of rounded, background-only boxes (search, trending topics, popular
+  publishers, popular repositories), with language/theme above a divider and the XINYUJI wordmark
+  + tagline in a pinned bottom box.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
   update time. It is deliberately separate from the subscription library. Its rail suggests
   publishers and repositories instead of repeating the Discover charts.
@@ -67,6 +67,8 @@ left sidebar entirely so the document can use the full width.
 
 - Repository header: `owner / repository-name`, description, topics, default branch, commits,
   subscribers, free/paid, free boundary, subscribe / share / more.
+- When the repository identity scrolls away, a compact sticky bar keeps `owner / repository-name`
+  and the repository title directly above the tabs.
 - Tabs: README, Files, Commits, About.
 - The content and side panel align to the tab divider: content starts at its left edge,
   the panel ends at its right edge (the panel block, not its text).

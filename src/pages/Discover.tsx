@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Check,
-  FunnelSimple,
   MagnifyingGlass,
   Plus,
   X,
@@ -14,8 +13,6 @@ import { FeedTabs } from '../components/FeedTabs'
 import { RailFooter } from '../components/RailFooter'
 import { EmptyState, useToast } from '../components/ui'
 
-type FeedSort = 'recommended' | 'popular' | 'latest'
-type AccessFilter = 'all' | 'free' | 'paid'
 
 export function DiscoverPage() {
   const {
@@ -28,9 +25,7 @@ export function DiscoverPage() {
   const { t, formatNumber } = useI18n()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const [sort, setSort] = useState<FeedSort>('recommended')
   const [topic, setTopic] = useState('')
-  const [access, setAccess] = useState<AccessFilter>('all')
   const [query, setQuery] = useState('')
 
   const publicRepos = useMemo(
@@ -44,15 +39,9 @@ export function DiscoverPage() {
   }, [publicRepos])
 
   const feed = useMemo(() => {
-    let list = publicRepos.filter((repository) =>
-      (access === 'all' || repository.accessModel === access) &&
-      (!topic || repository.topics.includes(topic)),
-    )
-    if (sort === 'popular') list = [...list].sort((a, b) => b.subscriberCount - a.subscriberCount)
-    else if (sort === 'latest') list = [...list].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-    else list = [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.stats.readers - a.stats.readers)
-    return list
-  }, [publicRepos, access, topic, sort])
+    const list = publicRepos.filter((repository) => !topic || repository.topics.includes(topic))
+    return [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.stats.readers - a.stats.readers)
+  }, [publicRepos, topic])
 
   const publishers = db.users.filter((user) => user.role !== 'reader' && user.id !== currentUser.id)
   const popularPublishers = publishers
@@ -63,10 +52,6 @@ export function DiscoverPage() {
     .sort((a, b) => b.followers - a.followers)
     .slice(0, 4)
   const popularRepos = [...publicRepos].sort((a, b) => b.subscriberCount - a.subscriberCount).slice(0, 5)
-
-  const closeFilter = (element: HTMLElement) => {
-    element.closest('details')?.removeAttribute('open')
-  }
 
   const toggleFollow = (publisherId: string, name: string) => {
     const following = followingPublisherIds.includes(publisherId)
@@ -80,71 +65,10 @@ export function DiscoverPage() {
     if (value) navigate(`/search?q=${encodeURIComponent(value)}`)
   }
 
-  const filter = (
-    <details className="bfeed-filter">
-      <summary>
-        <FunnelSimple size={14} />
-        {t('feed.filter')}
-        {access !== 'all' || topic ? <span className="bfeed-filter__dot" /> : null}
-      </summary>
-      <div className="bfeed-filter__panel">
-        <span className="bfeed-filter__label">{t('feed.sort')}</span>
-        <div className="bfeed-filter__options">
-          {(['recommended', 'popular', 'latest'] as FeedSort[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={sort === value ? 'is-active' : ''}
-              onClick={(event) => {
-                setSort(value)
-                closeFilter(event.currentTarget)
-              }}
-            >
-              {value === 'recommended' ? t('discover.tabRecommended') : value === 'popular' ? t('discover.tabPopular') : t('discover.tabLatest')}
-            </button>
-          ))}
-        </div>
-        <span className="bfeed-filter__label">{t('feed.access')}</span>
-        <div className="bfeed-filter__options">
-          {(['all', 'free', 'paid'] as AccessFilter[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={access === value ? 'is-active' : ''}
-              onClick={(event) => {
-                setAccess(value)
-                closeFilter(event.currentTarget)
-              }}
-            >
-              {value === 'all' ? t('common.all') : value === 'free' ? t('common.free') : t('common.paid')}
-            </button>
-          ))}
-        </div>
-        <span className="bfeed-filter__label">{t('feed.topics')}</span>
-        <div className="bfeed-filter__topics">
-          {topics.slice(0, 8).map(([item, count]) => (
-            <button
-              key={item}
-              type="button"
-              className={topic === item ? 'is-active' : ''}
-              onClick={(event) => {
-                setTopic(topic === item ? '' : item)
-                closeFilter(event.currentTarget)
-              }}
-            >
-              {item}
-              <span>{count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </details>
-  )
-
   return (
     <div className="bfeed-page">
       <main className="bfeed-main">
-        <FeedTabs right={filter} />
+        <FeedTabs />
 
         {topic ? (
           <div className="bfeed-topic-line">
@@ -167,7 +91,7 @@ export function DiscoverPage() {
             title={t('discover.noResults')}
             body={t('discover.noResultsBody')}
             action={
-              <button type="button" className="button button--secondary button--sm" onClick={() => { setTopic(''); setAccess('all'); setSort('recommended') }}>
+              <button type="button" className="button button--secondary button--sm" onClick={() => setTopic('')}>
                 {t('discover.resetFilters')}
               </button>
             }

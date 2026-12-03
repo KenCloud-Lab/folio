@@ -117,7 +117,9 @@ export function RepositoryReaderView({
   const [panelOpen, setPanelOpen] = useState(false)
   const [activeHeading, setActiveHeading] = useState('')
   const [forceTree, setForceTree] = useState(false)
+  const [compactHeader, setCompactHeader] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
+  const identityRef = useRef<HTMLDivElement>(null)
 
   const commitById = useMemo(() => new Map(commits.map((commit) => [commit.id, commit])), [commits])
   const branchFiles = useMemo(() => files.filter((file) => file.branchId === branchId), [files, branchId])
@@ -203,6 +205,17 @@ export function RepositoryReaderView({
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [railKind, headingForToc, fileHeadings])
+
+  useEffect(() => {
+    const onScroll = () => {
+      const identity = identityRef.current
+      if (!identity) return
+      setCompactHeader(identity.getBoundingClientRect().bottom <= 1)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [repository.id])
 
   const openFile = (file: RepositoryFile) => {
     if (file.path === 'README.md') {
@@ -317,7 +330,7 @@ export function RepositoryReaderView({
     <div className="repo-view">
       <header className="repo-header">
         <div className="repo-header__main">
-          <div className="repo-header__identity">
+          <div className="repo-header__identity" ref={identityRef}>
             <img src={repository.avatar} alt="" className="repo-header__icon" />
             <div className="repo-header__title-block">
               <div className="repo-header__owner">
@@ -397,7 +410,14 @@ export function RepositoryReaderView({
         </div>
       </header>
 
-      <nav className="repo-tabs" aria-label={repository.name}>
+      <div className="repo-sticky">
+        {compactHeader ? (
+          <div className="repo-compact">
+            <span className="repo-compact__owner">{publisher?.username} / {repository.slug}</span>
+            <strong>{repository.name}</strong>
+          </div>
+        ) : null}
+        <nav className="repo-tabs" aria-label={repository.name}>
         {([
           ['readme', t('reader.readme'), <FileText key="r" size={14} />],
           ['files', t('reader.files'), <Folder key="f" size={14} />],
@@ -424,7 +444,8 @@ export function RepositoryReaderView({
             {railKind === 'tree' ? t('reader.filesTree') : t('reader.onThisPage')}
           </button>
         ) : null}
-      </nav>
+        </nav>
+      </div>
 
       {privateBlocked ? (
         <div className="repo-body repo-body--single">

@@ -69,10 +69,10 @@ left sidebar entirely so the document can use the full width.
 
 ### Repository page
 
-- Repository header: `owner / repository-name`, description, topics, default branch, commits,
-  subscribers, free/paid, free boundary, subscribe / share / more.
-- When the repository identity scrolls away, a compact sticky bar keeps `owner / repository-name`
-  and the repository title directly above the tabs.
+- Repository header: a sticky compact bar with the repository logo, `owner / repository-name`, the
+  repository title, and the actions. The README/Files/Commits/About tabs sit directly below it.
+- Description, metadata and topics are collapsed by default; the Details button (before the manage
+  action) expands them, and scrolling collapses them again.
 - Repository and publisher pages open in a new tab, hide the reader sidebar, use the full 1240px
   width, and offer a share action; both are public, directly linkable pages.
 - Tabs: README, Files, Commits, About.

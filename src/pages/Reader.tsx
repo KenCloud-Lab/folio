@@ -117,9 +117,8 @@ export function RepositoryReaderView({
   const [panelOpen, setPanelOpen] = useState(false)
   const [activeHeading, setActiveHeading] = useState('')
   const [forceTree, setForceTree] = useState(false)
-  const [compactHeader, setCompactHeader] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
-  const identityRef = useRef<HTMLDivElement>(null)
 
   const commitById = useMemo(() => new Map(commits.map((commit) => [commit.id, commit])), [commits])
   const branchFiles = useMemo(() => files.filter((file) => file.branchId === branchId), [files, branchId])
@@ -207,14 +206,16 @@ export function RepositoryReaderView({
   }, [railKind, headingForToc, fileHeadings])
 
   useEffect(() => {
+    if (!expanded) return
     const onScroll = () => {
-      const identity = identityRef.current
-      if (!identity) return
-      setCompactHeader(identity.getBoundingClientRect().bottom <= 1)
+      if (window.scrollY > 80) setExpanded(false)
     }
-    onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
+  }, [expanded])
+
+  useEffect(() => {
+    setExpanded(false)
   }, [repository.id])
 
   const openFile = (file: RepositoryFile) => {
@@ -328,95 +329,100 @@ export function RepositoryReaderView({
 
   return (
     <div className="repo-view">
-      <header className="repo-header">
-        <div className="repo-header__main">
-          <div className="repo-header__identity" ref={identityRef}>
-            <img src={repository.avatar} alt="" className="repo-header__icon" />
-            <div className="repo-header__title-block">
-              <div className="repo-header__owner">
-                <Link to={`/publishers/${publisher?.username}`}>{publisher?.username}</Link>
-                <span>/</span>
-                <span className="repo-header__name">{repository.slug}</span>
-              </div>
-              <h1>{repository.name}</h1>
+      <header className={`repo-head ${expanded ? 'repo-head--expanded' : ''}`}>
+        <div className="repo-bar">
+          <img src={repository.avatar} alt="" className="repo-bar__logo" />
+          <div className="repo-bar__identity">
+            <div className="repo-bar__owner">
+              <Link to={`/publishers/${publisher?.username}`}>{publisher?.username}</Link>
+              <span>/</span>
+              <span>{repository.slug}</span>
             </div>
+            <h1>{repository.name}</h1>
           </div>
-          <p className="repo-header__description">{repository.description}</p>
-          <div className="repo-header__meta">
-            <span className="repo-header__access">
-              {repository.accessModel === 'free' ? <Badge variant="free">{t('common.free')}</Badge> : <Badge variant="paid">{t('common.paid')}</Badge>}
-            </span>
-            <span><GitBranch size={13} />{repository.defaultBranch}</span>
-            <span><GitCommit size={13} />{formatNumber(repository.commitCount)} {t('common.commitsShort')}</span>
-            <span><Users size={13} />{formatNumber(repository.subscriberCount)} {t('common.subscribersShort')}</span>
-            <span>{t('reader.updatedShort', { date: formatRelative(repository.updatedAt) })}</span>
-            {repository.accessModel === 'paid' && boundary.iso ? (
-              <span className="repo-header__boundary"><LockOpen size={13} />{t('reader.freeThroughShort', { date: formatDate(boundary.iso, { dateStyle: 'medium' }) })}</span>
-            ) : null}
-          </div>
-          <div className="repo-header__topics">
-            {repository.topics.map((topic) => (
-              <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="topic-chip topic-chip--sm">{topic}</Link>
-            ))}
+          <div className="repo-bar__actions">
+            <button
+              type="button"
+              className="repo-expand"
+              onClick={() => setExpanded((open) => !open)}
+              aria-expanded={expanded}
+              title={expanded ? t('reader.collapseDetails') : t('reader.expandDetails')}
+            >
+              <CaretDown size={15} className={`repo-expand__icon ${expanded ? 'repo-expand__icon--open' : ''}`} />
+              <span className="repo-expand__label">{expanded ? t('reader.collapseDetails') : t('reader.expandDetails')}</span>
+            </button>
+            {isOwner ? (
+              <Link to={`/studio/repositories/${repository.slug}/access`} className="button button--secondary button--sm">
+                {t('reader.manageRepository')}
+              </Link>
+            ) : hasEntitlement ? (
+              <Link to="/subscriptions" className="button button--secondary button--sm">
+                <Check size={14} />{previewMode ? t('preview.subscriber') : t('common.subscribed')}
+              </Link>
+            ) : repository.accessModel === 'free' ? (
+              <Badge variant="free" className="repo-header__free">{t('reader.freeForEveryone')}</Badge>
+            ) : (
+              <button type="button" className="button button--primary button--sm" onClick={handleSubscribe}>
+                <Plus size={13} />
+                {t('common.subscribe')}
+                {monthlyPlan ? <span className="repo-header__price">{formatCurrency(monthlyPlan.price, monthlyPlan.currency)} {t('common.perMonth')}</span> : null}
+              </button>
+            )}
+            <IconButton label={t('reader.share')} variant="secondary" onClick={handleShare}>
+              <ShareNetwork size={15} />
+            </IconButton>
+            <details className="repo-menu">
+              <summary aria-label={t('reader.more')} title={t('reader.more')}><DotsThree size={18} weight="bold" /></summary>
+              <div className="repo-menu__panel">
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleReadingList(repository.id)
+                    toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
+                  }}
+                >
+                  <BookmarkSimple size={14} weight={inReadingList ? 'fill' : 'regular'} />
+                  {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
+                </button>
+                <button type="button" onClick={handleShare}>
+                  <Copy size={14} />{t('common.copyLink')}
+                </button>
+                <Link to={`/publishers/${publisher?.username}`}>
+                  <Users size={14} />{t('common.viewPublisher')}
+                </Link>
+                {isOwner ? (
+                  <Link to={`/studio/repositories/${repository.slug}`}>
+                    <ShieldCheck size={14} />{t('studio.manage.managePublication')}
+                  </Link>
+                ) : null}
+              </div>
+            </details>
           </div>
         </div>
-        <div className="repo-header__actions">
-          {isOwner ? (
-            <Link to={`/studio/repositories/${repository.slug}/access`} className="button button--secondary button--sm">
-              {t('reader.manageRepository')}
-            </Link>
-          ) : hasEntitlement ? (
-            <Link to="/subscriptions" className="button button--secondary button--sm">
-              <Check size={14} />{previewMode ? t('preview.subscriber') : t('common.subscribed')}
-            </Link>
-          ) : repository.accessModel === 'free' ? (
-            <Badge variant="free" className="repo-header__free">{t('reader.freeForEveryone')}</Badge>
-          ) : (
-            <button type="button" className="button button--primary button--sm" onClick={handleSubscribe}>
-              <Plus size={13} />
-              {t('common.subscribe')}
-              {monthlyPlan ? <span className="repo-header__price">{formatCurrency(monthlyPlan.price, monthlyPlan.currency)} {t('common.perMonth')}</span> : null}
-            </button>
-          )}
-          <IconButton label={t('reader.share')} variant="secondary" onClick={handleShare}>
-            <ShareNetwork size={15} />
-          </IconButton>
-          <details className="repo-menu">
-            <summary aria-label={t('reader.more')} title={t('reader.more')}><DotsThree size={18} weight="bold" /></summary>
-            <div className="repo-menu__panel">
-              <button
-                type="button"
-                onClick={() => {
-                  toggleReadingList(repository.id)
-                  toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
-                }}
-              >
-                <BookmarkSimple size={14} weight={inReadingList ? 'fill' : 'regular'} />
-                {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
-              </button>
-              <button type="button" onClick={handleShare}>
-                <Copy size={14} />{t('common.copyLink')}
-              </button>
-              <Link to={`/publishers/${publisher?.username}`}>
-                <Users size={14} />{t('common.viewPublisher')}
-              </Link>
-              {isOwner ? (
-                <Link to={`/studio/repositories/${repository.slug}`}>
-                  <ShieldCheck size={14} />{t('studio.manage.managePublication')}
-                </Link>
+
+        {expanded ? (
+          <div className="repo-details">
+            <p className="repo-header__description">{repository.description}</p>
+            <div className="repo-header__meta">
+              <span className="repo-header__access">
+                {repository.accessModel === 'free' ? <Badge variant="free">{t('common.free')}</Badge> : <Badge variant="paid">{t('common.paid')}</Badge>}
+              </span>
+              <span><GitBranch size={13} />{repository.defaultBranch}</span>
+              <span><GitCommit size={13} />{formatNumber(repository.commitCount)} {t('common.commitsShort')}</span>
+              <span><Users size={13} />{formatNumber(repository.subscriberCount)} {t('common.subscribersShort')}</span>
+              <span>{t('reader.updatedShort', { date: formatRelative(repository.updatedAt) })}</span>
+              {repository.accessModel === 'paid' && boundary.iso ? (
+                <span className="repo-header__boundary"><LockOpen size={13} />{t('reader.freeThroughShort', { date: formatDate(boundary.iso, { dateStyle: 'medium' }) })}</span>
               ) : null}
             </div>
-          </details>
-        </div>
-      </header>
-
-      <div className="repo-sticky">
-        {compactHeader ? (
-          <div className="repo-compact">
-            <span className="repo-compact__owner">{publisher?.username} / {repository.slug}</span>
-            <strong>{repository.name}</strong>
+            <div className="repo-header__topics">
+              {repository.topics.map((topic) => (
+                <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="topic-chip topic-chip--sm">{topic}</Link>
+              ))}
+            </div>
           </div>
         ) : null}
+
         <nav className="repo-tabs" aria-label={repository.name}>
         {([
           ['readme', t('reader.readme'), <FileText key="r" size={14} />],
@@ -445,7 +451,7 @@ export function RepositoryReaderView({
           </button>
         ) : null}
         </nav>
-      </div>
+      </header>
 
       {privateBlocked ? (
         <div className="repo-body repo-body--single">

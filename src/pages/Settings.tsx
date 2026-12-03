@@ -204,6 +204,11 @@ export function SettingsPage() {
 
           <div className="panel settings-note-card">
             <span className="badge badge--demo">{t('settings.demoBadge')}</span>
+            <div className="settings-brand">
+              <strong>{t('app.name')}</strong>
+              <span>{t('app.tagline')}</span>
+              <small>{t('app.motto')}</small>
+            </div>
             <h3>{t('settings.about')}</h3>
             <p>{t('settings.aboutBody')}</p>
             <small>{t('settings.version')}</small>

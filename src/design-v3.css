@@ -1,5 +1,5 @@
 /* =========================================================
-   Folio — v3 visual system
+   XINYUJI — v3 visual system
    Quiet, technical, content-first. Neutral surfaces, one
    restrained accent, thin borders, small radii, no shadows.
    ========================================================= */
@@ -1169,3 +1169,48 @@ a { color: inherit; }
   .bfeed-head--following { align-items: flex-start; flex-direction: column; gap: 4px; }
   .bfeed-filter__panel { right: auto; left: 0; width: min(260px, 86vw); }
 }
+
+/* =========================================================
+   Brand expression
+   ========================================================= */
+.logo { font-family: var(--font-sans); letter-spacing: 0; gap: 0; }
+.logo__mark { font-family: var(--font-sans); font-size: 15px; font-weight: 700; letter-spacing: 0.075em; }
+[lang='zh-CN'] .logo__mark { letter-spacing: 0.1em; font-size: 15px; }
+.logo__dot { color: var(--color-accent); font-size: 18px; line-height: 0; margin-left: 1px; }
+.studio-sidebar .logo__mark { font-size: 14px; }
+.studio-sidebar__tagline { margin-top: 7px; padding: 0 6px; font-size: 9.5px; line-height: 1.45; color: var(--color-text-tertiary); }
+.studio-sidebar .logo__suffix { letter-spacing: 0.1em; }
+
+.site-footer { border-top: 1px solid var(--color-border); background: var(--color-background); }
+.site-footer__inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 24px 30px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.site-footer__name { font-weight: 700; letter-spacing: 0.09em; color: var(--color-text-secondary); }
+.site-footer__tagline { color: var(--color-text-secondary); }
+.site-footer__motto { margin-left: auto; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.01em; }
+[lang='zh-CN'] .site-footer__motto { font-family: var(--font-sans); font-size: 10px; letter-spacing: 0.03em; }
+
+.settings-brand { margin: 10px 0 9px; padding-bottom: 9px; border-bottom: 1px solid var(--color-border); }
+.settings-brand strong { display: block; font-size: 14px; letter-spacing: 0.09em; }
+.settings-brand span { display: block; font-size: 10.5px; color: var(--color-text-secondary); margin-top: 2px; }
+.settings-brand small { display: block; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.01em; color: var(--color-text-tertiary); margin-top: 5px; }
+[lang='zh-CN'] .settings-brand small { font-family: var(--font-sans); font-size: 9.5px; letter-spacing: 0.02em; }
+[lang='zh-CN'] .settings-brand strong { letter-spacing: 0.12em; }
+
+@media (max-width: 767px) {
+  .site-footer__inner { flex-direction: column; gap: 5px; padding: 16px 14px 80px; }
+  .site-footer__motto { margin-left: 0; }
+}
+
+/* Wordmark used outside the header layouts */
+.brand-wordmark { font-family: var(--font-sans); font-weight: 700; font-size: 13px; letter-spacing: 0.09em; color: var(--color-text-primary); }
+[lang='zh-CN'] .brand-wordmark { letter-spacing: 0.12em; }
+.preview-banner__brand .brand-wordmark { font-size: 11px; }

@@ -9,8 +9,7 @@ export function NotFoundPage() {
   return (
     <div className="not-found-page">
       <div className="not-found-page__brand">
-        <span className="brand__mark">f</span>
-        <span>{t('app.name')}</span>
+        <span className="brand-wordmark">{t('app.name')}</span>
       </div>
       <div className="not-found-card">
         <div className="not-found-card__icon"><Compass size={28} /></div>
@@ -33,8 +32,7 @@ export function AccessDeniedPage({ studio = false }: { studio?: boolean }) {
   return (
     <div className="not-found-page">
       <div className="not-found-page__brand">
-        <span className="brand__mark">f</span>
-        <span>{t('app.name')}</span>
+        <span className="brand-wordmark">{t('app.name')}</span>
       </div>
       <div className="not-found-card">
         <div className="not-found-card__icon"><LockKey size={27} /></div>

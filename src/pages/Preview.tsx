@@ -55,8 +55,7 @@ export function PreviewPage() {
     <div className="preview-shell">
       <div className="preview-banner">
         <div className="preview-banner__brand">
-          <span className="brand__mark">f</span>
-          <span>{t('app.name')}</span>
+          <span className="brand-wordmark">{t('app.name')}</span>
           <span className="preview-banner__divider" />
           <Badge variant="demo">{t('preview.modeBadge')}</Badge>
         </div>

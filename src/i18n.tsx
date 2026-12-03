@@ -7,10 +7,11 @@ export type TranslationKey = keyof typeof en
 type Dictionary = Record<string, string>
 
 const en = {
-  'app.name': 'xinyuji',
-  'app.tagline': 'Repository subscription',
-  'app.title': 'xinyuji — Repository Subscription',
-  'app.description': 'The publishing layer for the Git-native knowledge economy.',
+  'app.name': 'XINYUJI',
+  'app.tagline': 'A living collection of digital creations.',
+  'app.motto': 'Create. Publish. Discover. Subscribe. Contribute.',
+  'app.title': 'XINYUJI — A living collection of digital creations.',
+  'app.description': 'A repository subscription platform for a living collection of digital creations.',
 
   'nav.readerSpace': 'Reader',
   'nav.discover': 'Discover',
@@ -31,7 +32,7 @@ const en = {
   'nav.reader': 'Reader space',
   'nav.studio': 'Creator studio',
   'nav.yourRepositories': 'Your repositories',
-  'nav.quickSearch': 'Search xinyuji',
+  'nav.quickSearch': 'Search XINYUJI',
   'nav.openMenu': 'Open menu',
   'nav.closeMenu': 'Close menu',
   'demo.account': 'Demo account',
@@ -221,7 +222,7 @@ const en = {
   'discover.popularRepositories': 'Popular repositories',
   'discover.recentlyUpdated': 'Recently updated',
   'discover.publisherMeta': '{repos} repos · {subscribers} subscribers',
-  'discover.footerNote': 'xinyuji is a local prototype. Repositories, subscriptions, and payments are mock data.',
+  'discover.footerNote': 'XINYUJI is a local prototype. Repositories, subscriptions, and payments are mock data.',
   'discover.freeThroughShort': '{count} free commits',
   'discover.allFree': 'All versions free',
   'discover.viewRepository': 'Open repository',
@@ -318,7 +319,7 @@ const en = {
   'following.browse': 'Browse more repositories',
 
   'search.title': 'Search',
-  'search.subtitle': 'Find repositories, publishers, READMEs, and topics across xinyuji.',
+  'search.subtitle': 'Find repositories, publishers, READMEs, and topics across XINYUJI.',
   'search.placeholder': 'Search everything…',
   'search.resultsFor': 'Results for “{query}”',
   'search.repositories': 'Repositories',
@@ -1217,7 +1218,7 @@ const en = {
   'payments.title': 'Payment settings',
   'payments.subtitle': 'Configure the demo payment experience for your repositories.',
   'payments.demoBannerTitle': 'Demo mode only',
-  'payments.demoBannerBody': 'xinyuji is not connected to a real payment provider in this prototype. No account verification, charge, refund, or settlement will occur.',
+  'payments.demoBannerBody': 'XINYUJI is not connected to a real payment provider in this prototype. No account verification, charge, refund, or settlement will occur.',
   'payments.provider': 'Payment provider',
   'payments.integrationStatus': 'Integration status',
   'payments.demoMode': 'Demo mode',
@@ -1352,7 +1353,7 @@ const en = {
   'settings.applyTheme': 'Apply theme',
   'settings.saved': 'Preference updated',
   'settings.about': 'About this prototype',
-  'settings.aboutBody': 'xinyuji demonstrates repository subscription, access boundaries, and creator workflows with mock data.',
+  'settings.aboutBody': 'XINYUJI demonstrates repository subscription, access boundaries, and creator workflows with mock data.',
   'settings.creatorPayment': 'Creator payment settings',
   'settings.creatorPaymentBody': 'Configure the demo payment display in Creator Studio.',
   'settings.openPaymentSettings': 'Open payment settings',
@@ -1458,9 +1459,10 @@ const en = {
 
 const zh: Dictionary = {
   'app.name': '新语集',
-  'app.tagline': '仓库订阅平台',
-  'app.title': '新语集 — 仓库订阅',
-  'app.description': '面向 Git 原生知识经济的仓库订阅平台。',
+  'app.tagline': '让每一份创造持续生长。',
+  'app.motto': '创造。发布。发现。订阅。贡献。',
+  'app.title': '新语集 — 让每一份创造持续生长。',
+  'app.description': '面向数字创造的仓库订阅平台，让每一份创造持续生长。',
 
   'nav.readerSpace': '阅读空间',
   'nav.discover': '发现',

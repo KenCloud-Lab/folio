@@ -99,7 +99,7 @@ The \`main\` branch contains the open reading guide. The \`research\` branch hol
 ## Start here
 
 \`\`\`bash
-git clone https://folio.example/modern-ai-engineering.git
+git clone https://xinyuji.example/modern-ai-engineering.git
 cd modern-ai-engineering
 pip install -r requirements.txt
 \`\`\`
@@ -256,7 +256,7 @@ Create an inbox note, a weekly review, and one permanent note. That is enough to
 ## Install
 
 \`\`\`bash
-pip install git+https://folio.example/open-source-data-toolkit.git
+pip install git+https://xinyuji.example/open-source-data-toolkit.git
 \`\`\`
 
 \`\`\`python

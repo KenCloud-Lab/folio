@@ -799,7 +799,7 @@ const makeFallbackContent = (repo: RepoSeed, path: string): string => {
 
 Copyright (c) ${new Date(NOW.getFullYear(), 0, 1).getFullYear()} ${repo.publisherId === 'u0' ? 'Elena Chen' : repo.id === 'r2' ? 'Marcus Reed' : repo.id === 'r5' ? 'Priya Sharma' : repo.id === 'r4' ? 'Daniel Kim' : repo.id === 'r6' ? 'Sofia Alvarez' : 'Noah Williams'}
 
-Permission is granted to read, share, and adapt this work with attribution, for non-commercial purposes, unless the repository states otherwise. This is demo license text for the xinyuji prototype.`
+Permission is granted to read, share, and adapt this work with attribution, for non-commercial purposes, unless the repository states otherwise. This is demo license text for the XINYUJI prototype.`
   }
   if (path === '.gitignore') {
     return `# local tools
@@ -1274,7 +1274,7 @@ const paymentSettings = {
   settlementCycle: 'monthly' as const,
   currency: 'CNY',
   payoutAccount: 'Demo settlement account •••• 8821',
-  notifyEmail: 'elena@folio.example',
+  notifyEmail: 'elena@xinyuji.example',
 }
 
 const followerBase: Record<string, number> = {

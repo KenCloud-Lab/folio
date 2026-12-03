@@ -21,7 +21,7 @@ import { Avatar, Badge, IconButton } from './ui'
 function Logo({ studio = false }: { studio?: boolean }) {
   const { t } = useI18n()
   return (
-    <Link to={studio ? '/studio' : '/'} className="logo" aria-label={t('app.name')}>
+    <Link to={studio ? '/studio' : '/'} className="logo" aria-label={`${t('app.name')} — ${t('app.tagline')}`} title={`${t('app.name')} — ${t('app.tagline')}`}>
       <span className="logo__mark">{t('app.name')}</span>
       <span className="logo__dot">.</span>
       {studio ? <span className="logo__suffix">studio</span> : null}
@@ -158,6 +158,13 @@ export function ReaderLayout() {
       <main className="page page--reader">
         <Outlet />
       </main>
+      <footer className="site-footer">
+        <div className="site-footer__inner">
+          <span className="site-footer__name">{t('app.name')}</span>
+          <span className="site-footer__tagline">{t('app.tagline')}</span>
+          <span className="site-footer__motto">{t('app.motto')}</span>
+        </div>
+      </footer>
     </div>
   )
 }
@@ -186,6 +193,7 @@ export function StudioLayout() {
       <aside className={`studio-sidebar ${menuOpen ? 'studio-sidebar--open' : ''}`}>
         <div className="studio-sidebar__top">
           <Logo studio />
+          <p className="studio-sidebar__tagline">{t('app.tagline')}</p>
         </div>
         <nav className="studio-nav" aria-label={t('nav.creatorStudio')}>
           {studioNav.map((item) => {

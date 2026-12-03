@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480">
+<rect width="960" height="480" fill="#F3EFE6"/>
+<g><rect x="440" y="105" width="250" height="170" rx="3" fill="#E5DED0" stroke="#292821" stroke-width="1"/>
+  <rect x="475" y="145" width="250" height="170" rx="3" fill="#EFEAE0" stroke="#292821" stroke-width="1"/>
+  <rect x="510" y="185" width="250" height="170" rx="3" fill="#F8F5EE" stroke="#292821" stroke-width="1"/>
+  <path d="M535 215 H715 M535 240 H680 M535 265 H725 M535 290 H640" stroke="#292821" stroke-width="1.2" opacity=".55"/>
+  <circle cx="738" cy="322" r="31" fill="none" stroke="#D2603A" stroke-width="1.4"/>
+  <path d="M725 322 H751 M738 309 V335" stroke="#D2603A" stroke-width="1.4"/></g>
+<g font-family="Manrope, Helvetica, sans-serif">
+<text x="64" y="392" font-size="11" letter-spacing="2.5" fill="#292821" opacity=".65">A WORKING MANUAL FOR THOUGHT</text>
+<text x="62" y="436" font-size="30" letter-spacing="-0.6" font-weight="600" fill="#292821">PERSONAL KNOWLEDGE SYSTEM</text>
+</g>
+<rect x="64" y="72" width="22" height="2.5" fill="#D2603A"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480">
+<rect width="960" height="480" fill="#F0E5E1"/>
+<g><rect x="435" y="90" width="280" height="260" fill="none" stroke="#3B2528" stroke-width="1.2"/>
+  <rect x="412" y="74" width="280" height="260" fill="none" stroke="#8B3A3A" stroke-width="1.2"/>
+  <path d="M450 120 H655 M450 150 H610 M450 180 H680" stroke="#3B2528" opacity=".4"/>
+  <text x="500" y="280" font-family="Georgia, serif" font-size="86" fill="#3B2528" letter-spacing="-3">Vol.</text>
+  <text x="640" y="280" font-family="Georgia, serif" font-size="86" fill="#8B3A3A" font-style="italic">01</text></g>
+<g font-family="Manrope, Helvetica, sans-serif">
+<text x="64" y="392" font-size="11" letter-spacing="2.5" fill="#3B2528" opacity=".65">ESSAYS, EVIDENCE &amp; OPEN QUESTIONS</text>
+<text x="62" y="436" font-size="30" letter-spacing="-0.6" font-weight="600" fill="#3B2528">INDEPENDENT RESEARCH JOURNAL</text>
+</g>
+<rect x="64" y="72" width="22" height="2.5" fill="#8B3A3A"/>
+</svg>

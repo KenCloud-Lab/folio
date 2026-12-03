@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480">
+<rect width="960" height="480" fill="#17231F"/>
+<g><g stroke="#9AC7B3" stroke-width="1" opacity=".75" fill="none">
+  <path d="M400 95 H705 M400 155 H620 M400 215 H705 M400 275 H540 M400 335 H705"/>
+  <path d="M450 70 V360 M540 70 V360 M630 70 V360"/>
+  <circle cx="540" cy="215" r="136" opacity=".4"/><circle cx="540" cy="215" r="98" opacity=".3"/>
+  <circle cx="450" cy="155" r="5" fill="#9AC7B3"/><circle cx="630" cy="275" r="5" fill="#9AC7B3"/>
+  <circle cx="705" cy="95" r="4" fill="#E8EFEA"/><circle cx="400" cy="335" r="4" fill="#E8EFEA"/>
+  </g></g>
+<g font-family="Manrope, Helvetica, sans-serif">
+<text x="64" y="392" font-size="11" letter-spacing="2.5" fill="#E8EFEA" opacity=".65">SYSTEMS, EVALS &amp; THE PRODUCTION STACK</text>
+<text x="62" y="436" font-size="30" letter-spacing="-0.6" font-weight="600" fill="#E8EFEA">MODERN AI ENGINEERING</text>
+</g>
+<rect x="64" y="72" width="22" height="2.5" fill="#9AC7B3"/>
+</svg>

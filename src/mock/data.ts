@@ -799,7 +799,7 @@ const makeFallbackContent = (repo: RepoSeed, path: string): string => {
 
 Copyright (c) ${new Date(NOW.getFullYear(), 0, 1).getFullYear()} ${repo.publisherId === 'u0' ? 'Elena Chen' : repo.id === 'r2' ? 'Marcus Reed' : repo.id === 'r5' ? 'Priya Sharma' : repo.id === 'r4' ? 'Daniel Kim' : repo.id === 'r6' ? 'Sofia Alvarez' : 'Noah Williams'}
 
-Permission is granted to read, share, and adapt this work with attribution, for non-commercial purposes, unless the repository states otherwise. This is demo license text for the Folio prototype.`
+Permission is granted to read, share, and adapt this work with attribution, for non-commercial purposes, unless the repository states otherwise. This is demo license text for the xinyuji prototype.`
   }
   if (path === '.gitignore') {
     return `# local tools
@@ -1022,7 +1022,7 @@ repoSeeds.forEach((seed, repoIndex) => {
   repositories.push({
     id: seed.id,
     name: seed.name,
-    fullName: `folio/${seed.slug}`,
+    fullName: `xinyuji/${seed.slug}`,
     slug: seed.slug,
     description: seed.description,
     readme: READMES[seed.id],

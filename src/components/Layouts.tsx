@@ -22,7 +22,7 @@ function Logo({ studio = false }: { studio?: boolean }) {
   const { t } = useI18n()
   return (
     <Link to={studio ? '/studio' : '/'} className="logo" aria-label={t('app.name')}>
-      <span className="logo__mark">folio</span>
+      <span className="logo__mark">{t('app.name')}</span>
       <span className="logo__dot">.</span>
       {studio ? <span className="logo__suffix">studio</span> : null}
     </Link>

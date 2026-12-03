@@ -284,17 +284,15 @@ export function RepositoryReaderView({
     return (
       <div className={railKind === 'file-toc' ? 'repo-file-toc' : ''}>
         <div className="repo-rail__head">
-          {railKind === 'file-toc' ? (
-            <>
-              <span className="repo-toc__title">{t('reader.onThisPage')}</span>
-              <span className="repo-rail__sep">/</span>
-              <button type="button" className="repo-rail__back" onClick={() => setForceTree(true)}>
-                {t('reader.backToFiles')}
-              </button>
-            </>
-          ) : (
-            <span className="repo-toc__title">{t('reader.onThisPage')}</span>
-          )}
+          <span className="repo-toc__title">{t('reader.onThisPage')}</span>
+          <span className="repo-rail__sep">/</span>
+          <button
+            type="button"
+            className="repo-rail__back"
+            onClick={() => (railKind === 'file-toc' ? setForceTree(true) : selectTab('files'))}
+          >
+            {railKind === 'file-toc' ? t('reader.backToFiles') : t('reader.filesTree')}
+          </button>
         </div>
         {railKind === 'file-toc' && selectedFile ? (
           <span className="repo-file-toc__file">{selectedFile.path}</span>

@@ -7,8 +7,9 @@ export type TranslationKey = keyof typeof en
 type Dictionary = Record<string, string>
 
 const en = {
-  'app.name': 'Folio',
+  'app.name': 'xinyuji',
   'app.tagline': 'Repository subscription',
+  'app.title': 'xinyuji — Repository Subscription',
   'app.description': 'The publishing layer for the Git-native knowledge economy.',
 
   'nav.readerSpace': 'Reader',
@@ -30,7 +31,7 @@ const en = {
   'nav.reader': 'Reader space',
   'nav.studio': 'Creator studio',
   'nav.yourRepositories': 'Your repositories',
-  'nav.quickSearch': 'Search Folio',
+  'nav.quickSearch': 'Search xinyuji',
   'nav.openMenu': 'Open menu',
   'nav.closeMenu': 'Close menu',
   'demo.account': 'Demo account',
@@ -206,7 +207,7 @@ const en = {
   'discover.popularRepositories': 'Popular repositories',
   'discover.recentlyUpdated': 'Recently updated',
   'discover.publisherMeta': '{repos} repos · {subscribers} subscribers',
-  'discover.footerNote': 'Folio is a local prototype. Repositories, subscriptions, and payments are mock data.',
+  'discover.footerNote': 'xinyuji is a local prototype. Repositories, subscriptions, and payments are mock data.',
   'discover.freeThroughShort': '{count} free commits',
   'discover.allFree': 'All versions free',
   'discover.viewRepository': 'Open repository',
@@ -303,7 +304,7 @@ const en = {
   'following.browse': 'Browse more repositories',
 
   'search.title': 'Search',
-  'search.subtitle': 'Find repositories, publishers, READMEs, and topics across Folio.',
+  'search.subtitle': 'Find repositories, publishers, READMEs, and topics across xinyuji.',
   'search.placeholder': 'Search everything…',
   'search.resultsFor': 'Results for “{query}”',
   'search.repositories': 'Repositories',
@@ -1202,7 +1203,7 @@ const en = {
   'payments.title': 'Payment settings',
   'payments.subtitle': 'Configure the demo payment experience for your repositories.',
   'payments.demoBannerTitle': 'Demo mode only',
-  'payments.demoBannerBody': 'Folio is not connected to a real payment provider in this prototype. No account verification, charge, refund, or settlement will occur.',
+  'payments.demoBannerBody': 'xinyuji is not connected to a real payment provider in this prototype. No account verification, charge, refund, or settlement will occur.',
   'payments.provider': 'Payment provider',
   'payments.integrationStatus': 'Integration status',
   'payments.demoMode': 'Demo mode',
@@ -1337,7 +1338,7 @@ const en = {
   'settings.applyTheme': 'Apply theme',
   'settings.saved': 'Preference updated',
   'settings.about': 'About this prototype',
-  'settings.aboutBody': 'Folio demonstrates repository publishing, subscription access, and creator workflows with mock data.',
+  'settings.aboutBody': 'xinyuji demonstrates repository subscription, access boundaries, and creator workflows with mock data.',
   'settings.creatorPayment': 'Creator payment settings',
   'settings.creatorPaymentBody': 'Configure the demo payment display in Creator Studio.',
   'settings.openPaymentSettings': 'Open payment settings',
@@ -1442,9 +1443,10 @@ const en = {
 }
 
 const zh: Dictionary = {
-  'app.name': 'Folio',
+  'app.name': '新语集',
   'app.tagline': '仓库订阅平台',
-  'app.description': '面向 Git 原生知识经济的出版层。',
+  'app.title': '新语集 — 仓库订阅',
+  'app.description': '面向 Git 原生知识经济的仓库订阅平台。',
 
   'nav.readerSpace': '阅读空间',
   'nav.discover': '发现',
@@ -1465,7 +1467,7 @@ const zh: Dictionary = {
   'nav.reader': '阅读空间',
   'nav.studio': '创作者工作室',
   'nav.yourRepositories': '你的仓库',
-  'nav.quickSearch': '搜索 Folio',
+  'nav.quickSearch': '搜索新语集',
   'nav.openMenu': '打开菜单',
   'nav.closeMenu': '关闭菜单',
   'demo.account': '演示账户',
@@ -1641,7 +1643,7 @@ const zh: Dictionary = {
   'discover.popularRepositories': '热门仓库',
   'discover.recentlyUpdated': '最近更新',
   'discover.publisherMeta': '{repos} 个仓库 · {subscribers} 位订阅者',
-  'discover.footerNote': 'Folio 是本地原型，仓库、订阅与支付均为模拟数据。',
+  'discover.footerNote': '新语集是本地原型，仓库、订阅与支付均为模拟数据。',
   'discover.freeThroughShort': '{count} 个免费提交',
   'discover.allFree': '所有版本免费',
   'discover.viewRepository': '打开仓库',
@@ -1738,7 +1740,7 @@ const zh: Dictionary = {
   'following.browse': '浏览更多仓库',
 
   'search.title': '搜索',
-  'search.subtitle': '在 Folio 中查找仓库、发布者、README 与主题。',
+  'search.subtitle': '在新语集中查找仓库、发布者、README 与主题。',
   'search.placeholder': '搜索全部内容…',
   'search.resultsFor': '“{query}”的搜索结果',
   'search.repositories': '仓库',
@@ -2637,7 +2639,7 @@ const zh: Dictionary = {
   'payments.title': '支付设置',
   'payments.subtitle': '配置你的仓库的模拟支付体验。',
   'payments.demoBannerTitle': '仅演示模式',
-  'payments.demoBannerBody': '此原型中的 Folio 未连接真实支付服务商。不会发生账户验证、扣款、退款或结算。',
+  'payments.demoBannerBody': '此原型中的新语集未连接真实支付服务商。不会发生账户验证、扣款、退款或结算。',
   'payments.provider': '支付服务商',
   'payments.integrationStatus': '集成状态',
   'payments.demoMode': '演示模式',
@@ -2772,7 +2774,7 @@ const zh: Dictionary = {
   'settings.applyTheme': '应用主题',
   'settings.saved': '偏好已更新',
   'settings.about': '关于此原型',
-  'settings.aboutBody': 'Folio 使用模拟数据演示仓库出版、订阅访问与创作者工作流。',
+  'settings.aboutBody': '新语集使用模拟数据演示仓库订阅、访问边界与创作者工作流。',
   'settings.creatorPayment': '创作者支付设置',
   'settings.creatorPaymentBody': '在创作者工作室中配置演示支付展示。',
   'settings.openPaymentSettings': '打开支付设置',
@@ -2910,6 +2912,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     root.dataset.theme = theme
     root.lang = locale === 'zh' ? 'zh-CN' : 'en'
     root.style.colorScheme = theme === 'system' ? 'light dark' : theme
+    const title = dictionaries[locale]['app.title']
+    if (title) document.title = title
     try {
       window.localStorage.setItem('folio.theme', theme)
       window.localStorage.setItem('folio.locale', locale)

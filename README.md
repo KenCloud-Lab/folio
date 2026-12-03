@@ -1,6 +1,6 @@
-# Folio — Repository Subscription
+# Xinyuji (新语集) — Repository Subscription
 
-A complete front-end prototype of a repository subscription platform. Repository is
+A complete front-end prototype of a repository subscription platform, published as **xinyuji** in English and **新语集** in Chinese. Repository is
 the only subscription object: readers discover repositories, read the free history,
 and subscribe to newer versions; creators set the free boundary and pricing, then
 watch mock subscribers and earnings.

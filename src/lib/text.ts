@@ -122,3 +122,9 @@ export const textMatches = (haystack: string, query: string): boolean => {
     return normalizedHaystack.includes(normalizedQuery)
   }
 }
+
+export const extractFirstImage = (markdown: string): { src: string; alt: string } | null => {
+  const match = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/.exec(markdown)
+  if (!match) return null
+  return { alt: match[1], src: match[2] }
+}

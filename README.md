@@ -50,8 +50,11 @@ left sidebar entirely so the document can use the full width.
 - The feed header has only the two Bluesky-style tabs, Discover and Following. There is no filter
   control in the feed itself; topics in the context rail drive discovery.
 - The right panel is a stack of rounded, background-only boxes (search, trending topics, popular
-  publishers, popular repositories), with language/theme above a divider and the XINYUJI wordmark
-  + tagline in a pinned bottom box.
+  publishers, popular repositories). Language/theme and the XINYUJI wordmark + tagline sit after a
+  rule at the bottom, without a background box.
+- The rail search is identical on Discover and Following.
+- Feed items include the first image from the repository README when one exists; otherwise the
+  excerpt carries the post.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
   update time. It is deliberately separate from the subscription library. Its rail suggests
   publishers and repositories instead of repeating the Discover charts.
@@ -69,6 +72,8 @@ left sidebar entirely so the document can use the full width.
   subscribers, free/paid, free boundary, subscribe / share / more.
 - When the repository identity scrolls away, a compact sticky bar keeps `owner / repository-name`
   and the repository title directly above the tabs.
+- Repository and publisher pages open in a new tab, hide the reader sidebar, use the full 1240px
+  width, and offer a share action; both are public, directly linkable pages.
 - Tabs: README, Files, Commits, About.
 - The content and side panel align to the tab divider: content starts at its left edge,
   the panel ends at its right edge (the panel block, not its text).

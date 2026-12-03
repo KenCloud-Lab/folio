@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { FeedItem } from '../components/FeedItem'
 import { FeedTabs } from '../components/FeedTabs'
 import { RailFooter } from '../components/RailFooter'
+import { RailSearch } from '../components/RailSearch'
 import { EmptyState, buttonStyles, useToast } from '../components/ui'
 
 export function FollowingPage() {
@@ -82,6 +83,7 @@ export function FollowingPage() {
       <aside className="bfeed-rail">
         <div className="bfeed-rail__card">
           <div className="bfeed-rail__body">
+        <RailSearch />
         {suggestedPublishers.length ? (
           <section className="bfeed-rail__block">
             <h3>{t('feed.suggestedPublishers')}</h3>

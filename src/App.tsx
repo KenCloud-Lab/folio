@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppStoreProvider } from './store/AppStore'
 import { I18nProvider } from './i18n'
@@ -22,6 +23,24 @@ import { StudioEarningsPage } from './pages/studio/Earnings'
 import { StudioPaymentsPage } from './pages/studio/Payments'
 
 export default function App() {
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      const anchor = target?.closest('a')
+      if (!anchor) return
+      if (anchor.target && anchor.target !== '_self') return
+      const url = new URL(anchor.href, window.location.href)
+      if (url.origin !== window.location.origin) return
+      if (!/^\/(r|publishers)\//.test(url.pathname)) return
+      event.preventDefault()
+      event.stopPropagation()
+      window.open(url.pathname + url.search + url.hash, '_blank', 'noopener,noreferrer')
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [])
+
   return (
     <BrowserRouter>
       <AppStoreProvider>

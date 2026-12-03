@@ -319,7 +319,7 @@ MIT. Use it, fork it, and make it boring in your own pipelines.
 
 *Open questions, careful methods, and field notes from research that does not fit neatly inside a single discipline.*
 
-![Independent Research Journal cover](/covers/research.svg)
+![Independent Research Journal cover](/covers/journal.svg)
 
 > Research is a public act of attention. The publication is the record of what we noticed, what we missed, and what we decided to ask next.
 

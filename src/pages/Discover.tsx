@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   Check,
   MagnifyingGlass,
@@ -10,6 +10,7 @@ import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { FeedItem } from '../components/FeedItem'
 import { FeedTabs } from '../components/FeedTabs'
+import { RailSearch } from '../components/RailSearch'
 import { RailFooter } from '../components/RailFooter'
 import { EmptyState, useToast } from '../components/ui'
 
@@ -24,9 +25,7 @@ export function DiscoverPage() {
   } = useAppStore()
   const { t, formatNumber } = useI18n()
   const { toast } = useToast()
-  const navigate = useNavigate()
   const [topic, setTopic] = useState('')
-  const [query, setQuery] = useState('')
 
   const publicRepos = useMemo(
     () => db.repositories.filter((repository) => repository.visibility === 'public' && repository.status === 'published'),
@@ -57,12 +56,6 @@ export function DiscoverPage() {
     const following = followingPublisherIds.includes(publisherId)
     toggleFollowPublisher(publisherId)
     toast(following ? t('toast.unfollowed', { name }) : t('toast.followed', { name }), 'success')
-  }
-
-  const submitSearch = (event: React.FormEvent) => {
-    event.preventDefault()
-    const value = query.trim()
-    if (value) navigate(`/search?q=${encodeURIComponent(value)}`)
   }
 
   return (
@@ -102,15 +95,7 @@ export function DiscoverPage() {
       <aside className="bfeed-rail" aria-label={t('discover.trendingTopics')}>
         <div className="bfeed-rail__card">
           <div className="bfeed-rail__body">
-          <form className="bfeed-search" onSubmit={submitSearch} role="search">
-            <MagnifyingGlass size={14} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('feed.searchPlaceholder')}
-              aria-label={t('feed.searchPlaceholder')}
-            />
-          </form>
+          <RailSearch />
 
           <section className="bfeed-rail__block">
             <h3>{t('discover.trendingTopics')}</h3>

@@ -6,7 +6,7 @@ import { useI18n } from '../i18n'
 import { useSubscribeModal } from './SubscribeDialog'
 import { Badge, useToast } from './ui'
 import { getEntitledSubscription } from '../lib/access'
-import { excerptFromMarkdown } from '../lib/text'
+import { excerptFromMarkdown, extractFirstImage } from '../lib/text'
 
 export function FeedItem({
   repository,
@@ -25,6 +25,7 @@ export function FeedItem({
   const isOwner = repository.publisherId === currentUser.id
   const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
   const excerpt = excerptFromMarkdown(repository.readme, 230)
+  const image = extractFirstImage(repository.readme)
   const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
     ?? plansForRepository(repository.id).find((item) => item.isActive)
   const price = plan ? `${formatCurrency(plan.price, plan.currency)} ${plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}` : ''
@@ -77,7 +78,16 @@ export function FeedItem({
       <Link to={`/r/${repository.slug}`} className="bfeed-item__body">
         <h2 className="bfeed-item__title">{repository.name}</h2>
         <p className="bfeed-item__desc">{repository.description}</p>
-        {excerpt ? <p className="bfeed-item__excerpt">{excerpt}</p> : null}
+        {excerpt ? <p className={`bfeed-item__excerpt ${image ? 'bfeed-item__excerpt--media' : ''}`}>{excerpt}</p> : null}
+        {image ? (
+          <img
+            className="bfeed-item__media"
+            src={image.src}
+            alt={image.alt}
+            loading="lazy"
+            onError={(event) => { event.currentTarget.style.display = 'none' }}
+          />
+        ) : null}
       </Link>
 
       <footer className="bfeed-item__foot">

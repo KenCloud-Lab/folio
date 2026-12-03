@@ -7,6 +7,7 @@ import {
   Globe,
   MapPin,
   Plus,
+  ShareNetwork,
   Users,
 } from '@phosphor-icons/react'
 import { useAppStore } from '../store/AppStore'
@@ -52,6 +53,20 @@ export function PublisherPage() {
     )
   }
 
+  const shareProfile = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: publisher.name, url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        toast(t('toast.linkCopied'), 'success')
+      }
+    } catch {
+      // Share sheets can be dismissed; nothing else to do.
+    }
+  }
+
   return (
     <div className="page-stack publisher-page">
       <div className="publisher-banner">
@@ -67,6 +82,10 @@ export function PublisherPage() {
               <p className="publisher-head__handle">@{publisher.username}</p>
             </div>
             <div className="publisher-head__actions">
+              <button type="button" className="button button--secondary button--sm" onClick={shareProfile}>
+                <ShareNetwork size={14} />
+                {t('reader.share')}
+              </button>
               {isSelf ? (
                 <>
                   <Badge variant="accent">{t('common.you')}</Badge>

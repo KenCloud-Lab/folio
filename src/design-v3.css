@@ -1709,3 +1709,23 @@ a { color: inherit; }
 .bfeed-rail__brand p { font-size: 9px; }
 
 .bfeed-item__media { aspect-ratio: 3 / 1; height: auto; background: var(--color-surface-secondary); }
+
+/* Publisher page no longer uses the decorative banner. */
+.publisher-head { margin-top: 0; padding: 0; }
+.publisher-head__avatar { align-self: flex-start; }
+@media (max-width: 767px) {
+  .publisher-head { margin-top: 0; padding: 0; }
+}
+
+/* Draw the right panel rule as a full-height element, independent of borders. */
+.bfeed-rail { border-left: none; }
+.bfeed-rail::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border);
+  pointer-events: none;
+}

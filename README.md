@@ -40,7 +40,7 @@ a GitHub-like repository page that hides the navigation and uses the full readin
 ### Discover and Following
 
 Both pages share one centered three-column shell: a sticky 256px left sidebar, a 620px continuous
-feed, and a 340px context rail. There is no top navigation. The repository detail page hides the
+feed, and a 340px context rail. Both vertical rules span the full viewport height. There is no top navigation. The repository detail page hides the
 left sidebar entirely so the document can use the full width.
 
 - The centered shell keeps the sidebar next to the feed instead of pinning it to the browser edge.
@@ -61,6 +61,7 @@ left sidebar entirely so the document can use the full width.
 - On laptops the sidebar collapses to an icon rail; on mobile it becomes a bottom navigation with
   a More sheet, and the context rail is hidden.
 - Creator Studio uses the same centered shell with a sticky 216px sidebar.
+- Publisher profiles drop the decorative banner and start directly with the identity block.
 - A feed item shows only: publisher, repository name, description, a short README excerpt, up to
   three topics, free/paid with the monthly price, and one read or subscribe action. No covers,
   commit counts, branch names, hashes, or subscriber counts.

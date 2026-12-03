@@ -69,9 +69,6 @@ export function PublisherPage() {
 
   return (
     <div className="page-stack publisher-page">
-      <div className="publisher-banner">
-        <div className="publisher-banner__pattern" aria-hidden="true" />
-      </div>
       <div className="publisher-head">
         <div className="publisher-head__avatar"><Avatar src={publisher.avatar} name={publisher.name} size="2xl" /></div>
         <div className="publisher-head__main">

@@ -9,9 +9,10 @@ the only subscription object: readers discover repositories, read the free histo
 and subscribe to newer versions; creators set the free boundary and pricing, then
 watch mock subscribers and earnings.
 
-**Everything runs locally with mock data.** No Git remote, backend, analytics tracker,
-or payment provider is connected. State is persisted in `localStorage` under
-`folio.mock-database.v4`.
+**The catalogue is real.** 39 public GitHub repositories are mirrored into the prototype and every
+synthetic demo repository has been removed. The app is still a frontend prototype: there is no
+backend, Git protocol, analytics tracker or payment provider. Mutable state is persisted in
+`localStorage` under `folio.mock-database.v5`.
 
 ## Run
 
@@ -37,22 +38,35 @@ a GitHub-like repository page that hides the navigation and uses the full readin
 | Creator Studio | `/studio`, `/studio/repositories`, `/studio/repositories/:slug/:tab`, `/studio/subscribers`, `/studio/earnings`, `/studio/payments` |
 | Repository Preview | `/preview/:slug?identity=visitor\|subscriber` |
 
-### Real repository mirrors
+### Real repository catalogue
 
-Two real public repositories are mirrored into the prototype and merged into the mock database:
+The prototype uses 39 real public GitHub repositories, grouped as a browsable knowledge catalogue:
 
-- `itsMelo/dan-koe-notes-zh` — DanKoe Top 100 文章的中文概括总结翻译
-- `liu-ziting/what-to-eat` — 一饭封神，一个基于 AI 的智能菜谱生成平台
+- **Learning & references** — free-programming-books, coding-interview-university,
+  system-design-primer, awesome, public-apis, developer-roadmap, build-your-own-x.
+- **Culture & data** — 996.ICU, nocode, chinese-poetry, GitHub-Chinese-Top-Charts, hacker-laws.
+- **Practical guides** — HowToCook, the-book-of-secret-knowledge, every-programmer-should-know,
+  document-style-guide, the-art-of-command-line, tldr, linux-command, OpenYourMouth.
+- **Research & interviews** — papers-we-love, project-based-learning, free-for-dev, CS-Notes,
+  JavaGuide, LeetCodeAnimation, You-Dont-Know-JS, Front-end-Developer-Interview-Questions.
+- **AI & writing** — awesome-chatgpt-prompts, awesome-design-md, andrej-karpathy-skills,
+  Prompt-Engineering-Guide, weekly.
+- **Community & discovery** — remote-jobs, awesome-open-source-alternatives,
+  awesome-for-non-programmers, Github-Ranking, dan-koe-notes-zh, what-to-eat.
 
-`scripts/import_real_repos.py` walks local checkouts under `data/real-repos/`, reads GitHub's REST
-API for metadata and commit history, copies the complete repository trees to
-`public/repos/<slug>/`, and writes the typed data to `src/mock/realRepos.json`. Real file bodies are
-rehydrated from that generated bundle on load and are deliberately omitted from `localStorage`, so
-the saved session stays small.
+`scripts/import_real_catalog.py` performs partial clones (trees and commit metadata only) into
+`data/real-repos2/`, then writes the local catalogue to `src/mock/realCatalog.json`. Repository
+trees, READMEs and commit metadata are mirrored; non-README file bodies are loaded on demand from
+`raw.githubusercontent.com`. Covers and avatars are downloaded locally.
 
-The supplied GitData OpenAPI file declares only a relative `/api/v1` server and no host or session,
-so this importer targets the GitHub public API. When a deployed GitData URL is available it can be
-pointed at that host instead.
+A few listed URLs had moved or disappeared, so their closest active publics were used:
+`dwmkerr/hacker-laws` for hacker-laws, `nilbuild/developer-roadmap` for developer-roadmap,
+`ChHsiching/GitHub-Chinese-Top-Charts` for the deleted GrowingGit repository, `f/prompts.chat` for
+awesome-chatgpt-prompts, and `rikai/OpenYourMouth` for the missing heyman/heisenberg recipe repo.
+
+The supplied GitData OpenAPI file only declares a relative `/api/v1` server with no host or session,
+so the importer uses GitHub's public API and mirrors. It can be pointed at a deployed GitData host
+when one is available.
 
 ### Discover and Following
 
@@ -81,8 +95,9 @@ left sidebar entirely so the document can use the full width.
 - Creator Studio uses the same centered shell with a sticky 216px sidebar.
 - Publisher profiles drop the decorative banner and start directly with the identity block.
 - A feed item shows only: publisher, repository name, description, a short README excerpt, up to
-  three topics, free/paid with the monthly price, and one read or subscribe action. No covers,
-  commit counts, branch names, hashes, or subscriber counts.
+  three topics, free/paid with the monthly price, and one read or subscribe action. Feed media is the
+  first meaningful README image, falling back to the local cover; no commit counts, branch names,
+  hashes, or subscriber counts are shown.
 - Topic selection filters the stream; the rail stays lightweight with text lists only.
 
 ### Discussions
@@ -101,7 +116,8 @@ issue tracker:
 ### Repository page
 
 - Repository header: a sticky compact bar with the repository logo, `owner / repository-name`, the
-  repository title, and the actions. The README/Files/Commits/About tabs sit directly below it.
+  repository title, and the actions. The README/Files/Commits/Discussions/About tabs sit directly
+  below it.
 - Description, metadata and topics are collapsed by default; the Details button (before the manage
   action) expands them. Once opened manually they stay open while scrolling. The page-top spacing
   is part of the sticky header, so the logo, owner/name and title never move between collapsed,
@@ -160,53 +176,51 @@ content and diffs after the boundary are locked. Historical access always uses e
 
 ## Mock data
 
-`src/mock/` contains a single relational dataset: 16 users (1 current reader/creator,
-5 further publishers, 10 readers), 7 repositories, 3 branches and 12 commits each,
-15+ files/directories per repository, access policies, plans, subscriptions, orders,
-notifications, reading list, publisher stats, and payment settings.
+`src/mock/realCatalog.json` is generated from the real repositories: 39 repositories, 38 real
+maintainers plus the demo reader account, branches, five real commits per repository, access
+policies and file trees (the tree is capped at 220 entries per repository; READMEs are mirrored in
+full up to 160 KB). `realDatabase.ts` adds the demo account, seeded discussions, reading list and
+follow graph.
 
-READMEs are real long-form Markdown (tables, quotes, code, math, images, links).
-Commit messages, dates, authors, and changed files are generated with a deterministic
-hash so history stays coherent. Each repository has a free-access boundary derived from its seed
-configuration (free repositories have none).
+All catalogued repositories are free. There are no synthetic paid repositories, plans,
+subscriptions, orders or notifications in this dataset. Creator Studio therefore has no repositories
+for the demo reader; switch to a real maintainer account in Settings to inspect their profile.
 
 ## Demo flows worth trying
 
-1. **Set the free boundary** — Studio → *The Art of Thinking* → Access & Pricing: choose *By date*
-   or *By commit*, watch the free/subscriber split update on the timeline, save, then open the
-   Visitor and Subscriber previews.
-   On the repository page, switch README / Files / Commits and watch the right-hand tree stay in
-   place while the outline changes to file metadata or commit filters.
-2. **Read as a visitor** — open *Independent Research Journal* as a reader: README is readable, the
-   commit list shows every version, but selecting a commit after the boundary reveals only its
-   metadata and a lock.
-3. **Buy a subscription** — from that locked version, subscribe with a failed demo payment (no
-   access granted), retry with success, and the same commit unlocks in place.
-4. **Delayed publication** — Studio → *The Art of Thinking* → Content → “Make older” moves a mock
-   commit 120 days back; the boundary (date or commit mode) recalculates immediately.
-5. **Free repository** — *Open Source Data Toolkit* and *The Interface Almanac* have no boundary:
-   every commit and file is open.
-6. **Creator economics** — switch the demo publisher in the Studio top bar (or Settings) to see each
-   publisher's own subscribers, MRR, and simulated earnings.
+1. **Browse the catalogue** — Discover lists all 39 real repositories; open a repository from the
+   feed, then switch README / Files / Commits / Discussions / About.
+2. **Read real content** — the README, file tree and commit history come from the mirror. Click a
+   non-README text file to load its real body from the repository mirror; images open in place.
+3. **Discuss** — open Discussions, filter by status/type, create a discussion, add a comment with
+   preview, react, and close/reopen your own discussion.
+4. **Follow maintainers** — follow a real publisher from the context rail; Following is fed by those
+   publishers, not by subscriptions.
+5. **Share a public page** — repository and publisher pages open in a new tab, hide the reader
+   sidebar and offer a share action.
+6. **Inspect the catalogue mirror** — `python3 scripts/import_real_catalog.py` regenerates
+   `realCatalog.json` and local covers/avatars from the partial clones.
 
 ## Structure
 
 ```
 src/
-  mock/        types, relational seed data, README/commit content
-  lib/         boundary-based access evaluator, markdown/text helpers
-  store/       AppStore (state + actions + localStorage persistence)
+  mock/        real repository catalogue, real-only database, shared types
+  lib/         access evaluator, markdown/text helpers
+  store/       AppStore (state + actions + lightweight localStorage persistence)
   i18n.tsx     English/简体中文 dictionaries and locale-aware formatters
-  components/  top navigation, studio shell, UI primitives, charts, markdown, checkout
-  pages/       Reader Space pages, Studio pages, preview
-  styles.css   base component styles and legacy surfaces
-  design-v3.css  current design system: tokens, top nav, feed, three-column reader, studio
-prompts/        the product and design briefs this prototype was built from
+  components/  reader/studio shells, discussions, UI primitives, markdown
+  pages/       Reader Space, Studio, preview
+  styles.css   base component styles
+  design-v3.css  current design system
+scripts/       real catalogue importer
+prompts/       product and design briefs
 ```
 
 ## Prototype limits
 
-Publish/unpublish, checkout, renewals, settlement, and notifications are simulated.
-Content editing, uploads, Git operations, collaboration, and real payments are out of scope and
-marked as demo in the UI. Git clone/fetch authorization is intentionally out of scope: it would have
-to be enforced at the Git protocol layer, not by hiding files in the web reader.
+Publish/unpublish, checkout, renewals, settlement, and notifications are simulated. All current
+repositories are free, so paid-access and subscription flows have no seeded data in this catalogue;
+the access evaluator remains in place for future fixtures. Content editing, uploads, Git operations,
+and real payments are out of scope. File bodies beyond READMEs are fetched from the public mirror
+on demand, so the reader needs network access for those files.

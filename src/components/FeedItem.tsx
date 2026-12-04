@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookmarkSimple, Check, Copy, DotsThree, Lock, Plus, Users } from '@phosphor-icons/react'
 import type { Repository } from '../mock/types'
@@ -26,7 +27,10 @@ export function FeedItem({
   const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
   const excerpt = excerptFromMarkdown(repository.readme, 230)
   const readmeImage = extractFirstImage(repository.readme)
-  const image = readmeImage ?? (repository.coverImage ? { src: repository.coverImage, alt: repository.name } : null)
+  const cover = repository.coverImage ? { src: repository.coverImage, alt: repository.name } : null
+  const primaryImage = readmeImage ?? cover
+  const [imageFailed, setImageFailed] = useState(false)
+  const image = imageFailed && cover && primaryImage?.src !== cover.src ? cover : primaryImage
   const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
     ?? plansForRepository(repository.id).find((item) => item.isActive)
   const price = plan ? `${formatCurrency(plan.price, plan.currency)} ${plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}` : ''
@@ -86,7 +90,7 @@ export function FeedItem({
             src={image.src}
             alt={image.alt}
             loading="lazy"
-            onError={(event) => { event.currentTarget.style.display = 'none' }}
+            onError={() => setImageFailed(true)}
           />
         ) : null}
       </Link>

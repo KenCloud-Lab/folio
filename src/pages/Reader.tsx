@@ -174,7 +174,7 @@ export function RepositoryReaderView({
     : tab === 'readme'
       ? (readmeAllowed && headingForToc.length ? 'toc' : 'none')
       : tab === 'files'
-        ? (fileIsMarkdown && !forceTree ? 'file-toc' : 'tree')
+        ? (fileIsMarkdown && fileHeadings.length > 0 && !forceTree ? 'file-toc' : 'tree')
         : 'none'
 
   useEffect(() => {
@@ -804,6 +804,33 @@ function FileView({
   onBackToTree: () => void
 }) {
   const { t, formatDate } = useI18n()
+  const [remoteContent, setRemoteContent] = useState('')
+  const [remoteState, setRemoteState] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  useEffect(() => {
+    setRemoteContent('')
+    if (!file || !access?.allowed || file.content || !file.rawUrl || file.mediaType === 'image' || file.mediaType === 'binary') {
+      setRemoteState('idle')
+      return
+    }
+    let cancelled = false
+    setRemoteState('loading')
+    fetch(file.rawUrl)
+      .then((response) => {
+        if (!response.ok) throw new Error(String(response.status))
+        return response.text()
+      })
+      .then((text) => {
+        if (cancelled) return
+        setRemoteContent(text)
+        setRemoteState('idle')
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteState('error')
+      })
+    return () => { cancelled = true }
+  }, [file, access?.allowed])
+
   if (!file) {
     return (
       <div className="file-empty">
@@ -814,6 +841,7 @@ function FileView({
       </div>
     )
   }
+  const content = file.content || remoteContent
   const isMarkdown = file.name.endsWith('.md')
   const isImage = file.mediaType === 'image'
   const isBinary = file.mediaType === 'binary'
@@ -862,10 +890,17 @@ function FileView({
             <p>{t('files.binaryBody')}</p>
             {file.rawUrl ? <a className="button button--secondary button--sm" href={file.rawUrl} download>{t('files.download')}</a> : null}
           </div>
+        ) : remoteState === 'loading' ? (
+          <div className="file-remote-state">{t('files.loading')}</div>
+        ) : remoteState === 'error' ? (
+          <div className="file-remote-state file-remote-state--error">
+            {t('files.loadError')}
+            {file.rawUrl ? <a href={file.rawUrl} target="_blank" rel="noreferrer">{t('files.openRaw')}</a> : null}
+          </div>
         ) : isMarkdown ? (
-          <div className="file-view__markdown"><MarkdownContent markdown={file.content} compact /></div>
+          <div className="file-view__markdown"><MarkdownContent markdown={content} compact /></div>
         ) : (
-          <CodeLines content={file.content} filename={file.name} />
+          <CodeLines content={content} filename={file.name} />
         )
       ) : (
         <div className="file-view__locked">

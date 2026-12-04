@@ -25,13 +25,10 @@ import type {
   SubscriptionPlan,
   Theme,
 } from '../mock/types'
-import { createMockDatabase, CURRENT_USER_ID, COMMISSION_RATE } from '../mock/data'
+import { createMockDatabase, CURRENT_USER_ID, COMMISSION_RATE } from '../mock/realDatabase'
 import { subscriptionGrantsAccess } from '../lib/access'
-import realRepoData from '../mock/realRepos.json'
 
-const STORAGE_KEY = 'folio.mock-database.v4'
-const REAL_REPO_IDS = new Set(['r8', 'r9'])
-const realFiles = (realRepoData.files as unknown as RepositoryFile[]).filter((file) => REAL_REPO_IDS.has(file.repositoryId))
+const STORAGE_KEY = 'folio.mock-database.v5'
 
 const makeId = (prefix: string): string => {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -48,26 +45,28 @@ const addMonths = (date: Date, months: number): Date => {
 
 const loadDatabase = (): MockDatabase => {
   if (typeof window === 'undefined') return createMockDatabase()
+  const fresh = createMockDatabase()
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return createMockDatabase()
-    const parsed = JSON.parse(raw) as MockDatabase
-    if (!parsed || parsed.version !== 4 || !Array.isArray(parsed.repositories) || !Array.isArray(parsed.accessPolicies)) {
-      return createMockDatabase()
+    if (!raw) return fresh
+    const parsed = JSON.parse(raw) as Partial<MockDatabase>
+    if (!parsed || parsed.version !== 5) return fresh
+    return {
+      ...fresh,
+      currentUserId: parsed.currentUserId && fresh.users.some((user) => user.id === parsed.currentUserId)
+        ? parsed.currentUserId
+        : fresh.currentUserId,
+      discussions: Array.isArray(parsed.discussions) ? parsed.discussions : fresh.discussions,
+      readingList: Array.isArray(parsed.readingList) ? parsed.readingList : fresh.readingList,
+      followingPublisherIds: Array.isArray(parsed.followingPublisherIds) ? parsed.followingPublisherIds : fresh.followingPublisherIds,
+      subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : fresh.subscriptions,
+      orders: Array.isArray(parsed.orders) ? parsed.orders : fresh.orders,
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : fresh.notifications,
+      preferences: { ...fresh.preferences, ...(parsed.preferences ?? {}) },
+      paymentSettings: { ...fresh.paymentSettings, ...(parsed.paymentSettings ?? {}) },
     }
-    if (!parsed.currentUserId || !parsed.users.some((user) => user.id === parsed.currentUserId)) {
-      parsed.currentUserId = CURRENT_USER_ID
-    }
-    // Real repository file bodies live in the generated bundle; do not duplicate
-    // them into localStorage, but restore them when a saved session is loaded.
-    parsed.files = [
-      ...(parsed.files ?? []).filter((file) => !REAL_REPO_IDS.has(file.repositoryId)),
-      ...realFiles,
-    ]
-    if (!Array.isArray(parsed.discussions)) parsed.discussions = []
-    return parsed
   } catch {
-    return createMockDatabase()
+    return fresh
   }
 }
 
@@ -176,7 +175,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const persisted = { ...db, files: db.files.filter((file) => !REAL_REPO_IDS.has(file.repositoryId)) }
+      const persisted = {
+        version: db.version,
+        currentUserId: db.currentUserId,
+        discussions: db.discussions,
+        readingList: db.readingList,
+        followingPublisherIds: db.followingPublisherIds,
+        subscriptions: db.subscriptions,
+        orders: db.orders,
+        notifications: db.notifications,
+        preferences: db.preferences,
+        paymentSettings: db.paymentSettings,
+      }
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted))
     } catch {
       // Persistence is best-effort in the demo environment.

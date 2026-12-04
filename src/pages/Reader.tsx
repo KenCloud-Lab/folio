@@ -472,7 +472,7 @@ export function RepositoryReaderView({
           </div>
         </div>
       ) : (
-        <div className={`repo-body ${railKind === 'none' ? 'repo-body--single' : 'repo-body--with-rail'}`}>
+        <div className="repo-body repo-body--with-rail">
           <div className="repo-content" ref={contentRef}>
             {tab === 'readme' ? (
               <ReadmeView

@@ -97,7 +97,9 @@ left sidebar entirely so the document can use the full width.
   instead of sliding underneath the tabs.
 - Repository and publisher pages open in a new tab, hide the reader sidebar, use the full 1240px
   width, and offer a share action; both are public, directly linkable pages.
-- Tabs: README, Files, Commits, About.
+- Tabs: README, Files, Commits, About. All four share one two-column grid, so the content column
+  keeps the same width when the right panel appears or disappears; Commits and About simply leave
+  the panel column empty.
 - The content and side panel align to the tab divider: content starts at its left edge,
   the panel ends at its right edge (the panel block, not its text).
 - One sticky side panel whose content follows the current view:

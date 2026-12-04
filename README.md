@@ -11,7 +11,7 @@ watch mock subscribers and earnings.
 
 **Everything runs locally with mock data.** No Git remote, backend, analytics tracker,
 or payment provider is connected. State is persisted in `localStorage` under
-`folio.mock-database.v3`.
+`folio.mock-database.v4`.
 
 ## Run
 
@@ -85,6 +85,19 @@ left sidebar entirely so the document can use the full width.
   commit counts, branch names, hashes, or subscriber counts.
 - Topic selection filters the stream; the rail stays lightweight with text lists only.
 
+### Discussions
+
+Every repository has its own Discussions, built on a single Issue-like object rather than a separate
+issue tracker:
+
+- Types: Question, Idea, Feedback, Research; status Open / Closed; optional labels.
+- Optional reference to the whole repository, a file path, or a commit.
+- Description and comments rendered as Markdown, with reactions, reply, close and reopen actions.
+- Create discussions from the repository tab, filter by status/type, search, and sort by recently
+  updated, newest, or most discussed.
+- Discussion state is mock data persisted in `localStorage`; it never creates a repository file or
+  commit.
+
 ### Repository page
 
 - Repository header: a sticky compact bar with the repository logo, `owner / repository-name`, the
@@ -97,10 +110,9 @@ left sidebar entirely so the document can use the full width.
   instead of sliding underneath the tabs.
 - Repository and publisher pages open in a new tab, hide the reader sidebar, use the full 1240px
   width, and offer a share action; both are public, directly linkable pages.
-- Tabs: README, Files, Commits, About. README and Files use a two-column grid with the side panel. Commits
-  and About drop the side column and use the full content width (1176px at 1440). The page always
-  reserves the scrollbar track and each tab starts at the top, so scrollbar appearance and tab
-  height differences cannot shift the layout.
+- Tabs: README, Files, Commits, Discussions, About. README and Files use a two-column grid with
+  the side panel; Commits, Discussions and About use the full content width (1176px at 1440). The
+  page always reserves the scrollbar track and each tab starts at the top.
 - The content and side panel align to the tab divider: content starts at its left edge,
   the panel ends at its right edge (the panel block, not its text).
 - One sticky side panel whose content follows the current view:

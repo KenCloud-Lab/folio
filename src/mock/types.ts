@@ -249,7 +249,48 @@ export interface MockDatabase {
   orders: Order[]
   notifications: Notification[]
   readingList: ReadingListItem[]
+  discussions: Discussion[]
   followingPublisherIds: string[]
   paymentSettings: PaymentSettings
   preferences: Preferences
+}
+
+export type DiscussionType = 'question' | 'idea' | 'feedback' | 'research'
+export type DiscussionStatus = 'open' | 'closed'
+export type ReactionKey = 'like' | 'heart' | 'insight' | 'disagree'
+
+export interface DiscussionReaction {
+  key: ReactionKey
+  userIds: string[]
+}
+
+export interface DiscussionReference {
+  type: 'repository' | 'file' | 'commit'
+  path?: string
+  commitId?: string
+}
+
+export interface DiscussionComment {
+  id: string
+  discussionId: string
+  authorId: string
+  body: string
+  createdAt: string
+  reactions: DiscussionReaction[]
+}
+
+export interface Discussion {
+  id: string
+  repositoryId: string
+  authorId: string
+  title: string
+  description: string
+  type: DiscussionType
+  reference: DiscussionReference | null
+  status: DiscussionStatus
+  reactions: DiscussionReaction[]
+  labels: string[]
+  createdAt: string
+  updatedAt: string
+  comments: DiscussionComment[]
 }

@@ -15,7 +15,11 @@ import type {
   Locale,
   MockDatabase,
   Order,
+  DiscussionReference,
+  DiscussionStatus,
+  DiscussionType,
   PaymentSettings,
+  ReactionKey,
   RepositoryFile,
   Subscription,
   SubscriptionPlan,
@@ -25,7 +29,7 @@ import { createMockDatabase, CURRENT_USER_ID, COMMISSION_RATE } from '../mock/da
 import { subscriptionGrantsAccess } from '../lib/access'
 import realRepoData from '../mock/realRepos.json'
 
-const STORAGE_KEY = 'folio.mock-database.v3'
+const STORAGE_KEY = 'folio.mock-database.v4'
 const REAL_REPO_IDS = new Set(['r8', 'r9'])
 const realFiles = (realRepoData.files as unknown as RepositoryFile[]).filter((file) => REAL_REPO_IDS.has(file.repositoryId))
 
@@ -48,7 +52,7 @@ const loadDatabase = (): MockDatabase => {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return createMockDatabase()
     const parsed = JSON.parse(raw) as MockDatabase
-    if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.repositories) || !Array.isArray(parsed.accessPolicies)) {
+    if (!parsed || parsed.version !== 4 || !Array.isArray(parsed.repositories) || !Array.isArray(parsed.accessPolicies)) {
       return createMockDatabase()
     }
     if (!parsed.currentUserId || !parsed.users.some((user) => user.id === parsed.currentUserId)) {
@@ -60,6 +64,7 @@ const loadDatabase = (): MockDatabase => {
       ...(parsed.files ?? []).filter((file) => !REAL_REPO_IDS.has(file.repositoryId)),
       ...realFiles,
     ]
+    if (!Array.isArray(parsed.discussions)) parsed.discussions = []
     return parsed
   } catch {
     return createMockDatabase()
@@ -140,6 +145,18 @@ interface AppStore {
   markAllNotificationsRead: () => void
   toggleFollowPublisher: (publisherId: string) => void
   toggleReadingList: (repositoryId: string) => void
+  createDiscussion: (input: {
+    repositoryId: string
+    title: string
+    description: string
+    type: DiscussionType
+    reference: DiscussionReference | null
+    labels: string[]
+  }) => string
+  addDiscussionComment: (discussionId: string, body: string) => void
+  toggleDiscussionReaction: (discussionId: string, key: ReactionKey) => void
+  toggleCommentReaction: (discussionId: string, commentId: string, key: ReactionKey) => void
+  setDiscussionStatus: (discussionId: string, status: DiscussionStatus) => void
   setSubscriptionArchived: (subscriptionId: string, archived: boolean) => void
   cancelSubscription: (subscriptionId: string) => void
   purchaseSubscription: (repositoryId: string, planId: string, success: boolean) => Order | null
@@ -506,6 +523,100 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setDb(createMockDatabase())
   }, [])
 
+  const toggleReaction = useCallback((reactions: { key: ReactionKey; userIds: string[] }[], key: ReactionKey, userId: string) => {
+    const existing = reactions.find((reaction) => reaction.key === key)
+    if (!existing) return [...reactions, { key, userIds: [userId] }]
+    const hasReacted = existing.userIds.includes(userId)
+    const userIds = hasReacted ? existing.userIds.filter((id) => id !== userId) : [...existing.userIds, userId]
+    return userIds.length
+      ? reactions.map((reaction) => reaction.key === key ? { ...reaction, userIds } : reaction)
+      : reactions.filter((reaction) => reaction.key !== key)
+  }, [])
+
+  const createDiscussion = useCallback<AppStore['createDiscussion']>((input) => {
+    const id = makeId('disc')
+    const now = new Date().toISOString()
+    setDb((previous) => ({
+      ...previous,
+      discussions: [
+        {
+          id,
+          repositoryId: input.repositoryId,
+          authorId: previous.currentUserId,
+          title: input.title.trim(),
+          description: input.description.trim(),
+          type: input.type,
+          reference: input.reference,
+          status: 'open',
+          reactions: [],
+          labels: input.labels,
+          createdAt: now,
+          updatedAt: now,
+          comments: [],
+        },
+        ...previous.discussions,
+      ],
+    }))
+    return id
+  }, [])
+
+  const addDiscussionComment = useCallback((discussionId: string, body: string) => {
+    const now = new Date().toISOString()
+    setDb((previous) => ({
+      ...previous,
+      discussions: previous.discussions.map((discussion) => discussion.id === discussionId
+        ? {
+            ...discussion,
+            updatedAt: now,
+            comments: [
+              ...discussion.comments,
+              {
+                id: makeId('comment'),
+                discussionId,
+                authorId: previous.currentUserId,
+                body: body.trim(),
+                createdAt: now,
+                reactions: [],
+              },
+            ],
+          }
+        : discussion),
+    }))
+  }, [])
+
+  const toggleDiscussionReaction = useCallback((discussionId: string, key: ReactionKey) => {
+    setDb((previous) => ({
+      ...previous,
+      discussions: previous.discussions.map((discussion) => discussion.id === discussionId
+        ? { ...discussion, reactions: toggleReaction(discussion.reactions ?? [], key, previous.currentUserId) }
+        : discussion),
+    }))
+  }, [toggleReaction])
+
+  const toggleCommentReaction = useCallback((discussionId: string, commentId: string, key: ReactionKey) => {
+    setDb((previous) => ({
+      ...previous,
+      discussions: previous.discussions.map((discussion) => discussion.id === discussionId
+        ? {
+            ...discussion,
+            comments: discussion.comments.map((comment) => comment.id === commentId
+              ? { ...comment, reactions: toggleReaction(comment.reactions, key, previous.currentUserId) }
+              : comment),
+          }
+        : discussion),
+    }))
+  }, [toggleReaction])
+
+  const setDiscussionStatus = useCallback((discussionId: string, status: DiscussionStatus) => {
+    const now = new Date().toISOString()
+    setDb((previous) => ({
+      ...previous,
+      discussions: previous.discussions.map((discussion) => discussion.id === discussionId
+        ? { ...discussion, status, updatedAt: now }
+        : discussion),
+    }))
+  }, [])
+
   const value = useMemo<AppStore>(() => ({
     db,
     currentUser,
@@ -529,6 +640,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     markAllNotificationsRead,
     toggleFollowPublisher,
     toggleReadingList,
+    createDiscussion,
+    addDiscussionComment,
+    toggleDiscussionReaction,
+    toggleCommentReaction,
+    setDiscussionStatus,
     setSubscriptionArchived,
     cancelSubscription,
     purchaseSubscription,
@@ -560,6 +676,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     markAllNotificationsRead,
     toggleFollowPublisher,
     toggleReadingList,
+    createDiscussion,
+    addDiscussionComment,
+    toggleDiscussionReaction,
+    toggleCommentReaction,
+    setDiscussionStatus,
     setSubscriptionArchived,
     cancelSubscription,
     purchaseSubscription,

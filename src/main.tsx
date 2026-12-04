@@ -10,7 +10,7 @@ import App from './App'
 
 // Apply the saved theme before React mounts to avoid a flash of the wrong palette.
 try {
-  const raw = window.localStorage.getItem('folio.mock-database.v3')
+  const raw = window.localStorage.getItem('folio.mock-database.v4')
   const saved = raw ? JSON.parse(raw) : null
   const theme = saved?.preferences?.theme ?? window.localStorage.getItem('folio.theme') ?? 'system'
   const locale = saved?.preferences?.locale ?? window.localStorage.getItem('folio.locale') ?? 'en'

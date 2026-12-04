@@ -8,6 +8,7 @@ import {
   CaretDown,
   CaretRight,
   Check,
+  ChatCircle,
   CheckCircle,
   Code,
   Copy,
@@ -33,6 +34,7 @@ import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { useToast, Badge, Button, EmptyState, IconButton } from '../components/ui'
 import { MarkdownContent } from '../components/Markdown'
+import { DiscussionsView } from '../components/Discussions'
 import { useSubscribeModal } from '../components/SubscribeDialog'
 import {
   evaluateContentAccess,
@@ -44,7 +46,7 @@ import {
 } from '../lib/access'
 import { excerptFromMarkdown, extractHeadings, formatBytes, formatPercent } from '../lib/text'
 
-type ReaderTab = 'readme' | 'files' | 'commits' | 'about'
+type ReaderTab = 'readme' | 'files' | 'commits' | 'discussions' | 'about'
 type ForcedAudience = 'visitor' | 'subscriber' | undefined
 type AccessEvaluator = (committedAt?: string) => AccessResult
 
@@ -106,6 +108,7 @@ export function RepositoryReaderView({
   const privateBlocked = repository.visibility === 'private' && !isOwner && !hasEntitlement
   const boundary = resolveAccessBoundary(repository, policy, commits)
   const monthlyPlan = plans.find((plan) => plan.billingCycle === 'monthly') ?? plans[0]
+  const repoDiscussionCount = db.discussions.filter((discussion) => discussion.repositoryId === repository.id).length
   const defaultBranch = branches.find((branch) => branch.isDefault) ?? branches[0]
 
   const [tab, setTab] = useState<ReaderTab>('readme')
@@ -246,6 +249,25 @@ export function RepositoryReaderView({
     setSelectedCommitId(commit.id)
     setTab('commits')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openDiscussionFile = (path: string) => {
+    const file = files.find((item) => item.path === path && item.type === 'file')
+    if (!file) return
+    setBranchId(file.branchId)
+    setSelectedPath(file.path)
+    setTab('files')
+    setForceTree(!file.name.endsWith('.md'))
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }
+
+  const openDiscussionCommit = (commitId: string) => {
+    const commit = commits.find((item) => item.id === commitId)
+    if (!commit) return
+    setBranchId(commit.branchId)
+    setSelectedCommitId(commit.id)
+    setTab('commits')
+    window.scrollTo({ top: 0, behavior: 'auto' })
   }
 
   const selectTab = (next: ReaderTab) => {
@@ -441,6 +463,7 @@ export function RepositoryReaderView({
           ['readme', t('reader.readme'), <FileText key="r" size={14} />],
           ['files', t('reader.files'), <Folder key="f" size={14} />],
           ['commits', t('reader.commits'), <GitCommit key="c" size={14} />],
+          ['discussions', t('discussions.tab'), <ChatCircle key="d" size={14} />],
           ['about', t('reader.about'), <Info key="a" size={14} />],
         ] as Array<[ReaderTab, string, React.ReactNode]>).map(([id, label, icon]) => (
           <button
@@ -454,6 +477,7 @@ export function RepositoryReaderView({
             {label}
             {id === 'files' ? <span className="repo-tabs__count">{branchFiles.filter((file) => file.type === 'file').length}</span> : null}
             {id === 'commits' ? <span className="repo-tabs__count">{commits.length}</span> : null}
+            {id === 'discussions' ? <span className="repo-tabs__count">{repoDiscussionCount}</span> : null}
           </button>
         ))}
         <span className="repo-tabs__spacer" />
@@ -533,6 +557,9 @@ export function RepositoryReaderView({
                 formatDate={formatDate}
                 formatRelative={formatRelative}
               />
+            ) : null}
+            {tab === 'discussions' ? (
+              <DiscussionsView repository={repository} onOpenFile={openDiscussionFile} onOpenCommit={openDiscussionCommit} />
             ) : null}
             {tab === 'about' ? <AboutView repository={repository} boundary={boundary} plans={plans} /> : null}
           </div>

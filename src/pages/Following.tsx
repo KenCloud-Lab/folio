@@ -65,10 +65,6 @@ export function FollowingPage() {
     <div className="bfeed-page">
       <main className="bfeed-main">
         <FeedTabs />
-        <p className="bfeed-meta-line">
-          {t('feed.followingMeta', { publishers: followingPublishers.length, repos: feed.length })}
-        </p>
-
         {topic ? (
           <div className="bfeed-topic-line">
             <span>{t('feed.topicLabel', { topic })}</span>

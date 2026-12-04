@@ -1868,3 +1868,8 @@ a { color: inherit; }
 }
 .file-view__binary h3 { font-size: 14px; color: var(--color-text-primary); }
 .file-view__binary p { font-size: 12px; max-width: 430px; }
+
+
+/* Reserve the scrollbar track so tabs with different heights do not shift
+   the page horizontally when the scrollbar appears or disappears. */
+html { overflow-y: scroll; }

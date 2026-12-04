@@ -199,6 +199,12 @@ export function RepositoryReaderView({
   }, [repository.id])
 
   useEffect(() => {
+    // Reset after the new tab has rendered, otherwise a shorter tab can be
+    // clamped to a different scroll offset than a longer one.
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [tab])
+
+  useEffect(() => {
     setActiveHeading('')
   }, [railKind, selectedPath, tab])
 
@@ -248,6 +254,9 @@ export function RepositoryReaderView({
     // Entering Files shows the file tree; a markdown file opens its outline only
     // after the reader explicitly picks it.
     setForceTree(true)
+    // Each tab has a different content height. Start it at the same point instead
+    // of leaving the page clamped or mid-scroll from the previous tab.
+    window.scrollTo({ top: 0, behavior: 'auto' })
   }
 
   const handleSubscribe = () => {

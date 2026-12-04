@@ -99,7 +99,8 @@ left sidebar entirely so the document can use the full width.
   width, and offer a share action; both are public, directly linkable pages.
 - Tabs: README, Files, Commits, About. All four share one two-column grid, so the content column
   keeps the same width when the right panel appears or disappears; Commits and About simply leave
-  the panel column empty.
+  the panel column empty. Switching tabs scrolls to the top of the repository, and the page always
+  reserves the scrollbar gutter so different tab heights cannot shift the layout.
 - The content and side panel align to the tab divider: content starts at its left edge,
   the panel ends at its right edge (the panel block, not its text).
 - One sticky side panel whose content follows the current view:

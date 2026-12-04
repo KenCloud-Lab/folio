@@ -119,6 +119,9 @@ export interface RepositoryFile {
   lastCommitId: string
   accessLevel: AccessLevel
   branchId: string
+  /** Mirrored real repositories mark images/binaries so the reader can preview them. */
+  mediaType?: 'text' | 'image' | 'binary'
+  rawUrl?: string
 }
 
 export type FreeAccessMode = 'date' | 'commit'

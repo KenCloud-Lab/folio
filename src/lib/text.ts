@@ -124,7 +124,11 @@ export const textMatches = (haystack: string, query: string): boolean => {
 }
 
 export const extractFirstImage = (markdown: string): { src: string; alt: string } | null => {
-  const match = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/.exec(markdown)
-  if (!match) return null
-  return { alt: match[1], src: match[2] }
+  const pattern = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g
+  const badge = /(shields\.io|badgen\.net|badge|vercel\.com\/button|netlify\.com\/img|star-history)/i
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(markdown))) {
+    if (!badge.test(match[2])) return { alt: match[1], src: match[2] }
+  }
+  return null
 }

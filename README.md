@@ -11,7 +11,7 @@ watch mock subscribers and earnings.
 
 **Everything runs locally with mock data.** No Git remote, backend, analytics tracker,
 or payment provider is connected. State is persisted in `localStorage` under
-`folio.mock-database.v2`.
+`folio.mock-database.v3`.
 
 ## Run
 
@@ -36,6 +36,23 @@ a GitHub-like repository page that hides the navigation and uses the full readin
 | Reader Space | `/` (Discover), `/following`, `/search`, `/subscriptions`, `/notifications`, `/publishers/:username`, `/r/:slug`, `/settings` |
 | Creator Studio | `/studio`, `/studio/repositories`, `/studio/repositories/:slug/:tab`, `/studio/subscribers`, `/studio/earnings`, `/studio/payments` |
 | Repository Preview | `/preview/:slug?identity=visitor\|subscriber` |
+
+### Real repository mirrors
+
+Two real public repositories are mirrored into the prototype and merged into the mock database:
+
+- `itsMelo/dan-koe-notes-zh` — DanKoe Top 100 文章的中文概括总结翻译
+- `liu-ziting/what-to-eat` — 一饭封神，一个基于 AI 的智能菜谱生成平台
+
+`scripts/import_real_repos.py` walks local checkouts under `data/real-repos/`, reads GitHub's REST
+API for metadata and commit history, copies the complete repository trees to
+`public/repos/<slug>/`, and writes the typed data to `src/mock/realRepos.json`. Real file bodies are
+rehydrated from that generated bundle on load and are deliberately omitted from `localStorage`, so
+the saved session stays small.
+
+The supplied GitData OpenAPI file declares only a relative `/api/v1` server and no host or session,
+so this importer targets the GitHub public API. When a deployed GitData URL is available it can be
+pointed at that host instead.
 
 ### Discover and Following
 

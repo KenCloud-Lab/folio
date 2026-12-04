@@ -484,7 +484,8 @@ export function RepositoryReaderView({
                 onSubscribe={handleSubscribe}
                 previewMode={previewMode}
                 onInternalLink={(path) => {
-                  const file = files.find((item) => item.path === path && item.type === 'file' && item.branchId === branchId)
+                  const clean = decodeURIComponent(path).replace(/^\.\//, '').split('#')[0]
+                  const file = files.find((item) => item.path === clean && item.type === 'file' && item.branchId === branchId)
                   if (file) openFile(file)
                 }}
               />
@@ -778,6 +779,8 @@ function FileView({
     )
   }
   const isMarkdown = file.name.endsWith('.md')
+  const isImage = file.mediaType === 'image'
+  const isBinary = file.mediaType === 'binary'
   return (
     <article className="file-view">
       <div className="file-view__head">
@@ -812,7 +815,18 @@ function FileView({
         </div>
       </div>
       {access?.allowed ? (
-        isMarkdown ? (
+        isImage ? (
+          <div className="file-view__image">
+            <img src={file.rawUrl ?? file.content} alt={file.name} />
+          </div>
+        ) : isBinary ? (
+          <div className="file-view__binary">
+            <FileIcon size={22} />
+            <h3>{t('files.binaryTitle')}</h3>
+            <p>{t('files.binaryBody')}</p>
+            {file.rawUrl ? <a className="button button--secondary button--sm" href={file.rawUrl} download>{t('files.download')}</a> : null}
+          </div>
+        ) : isMarkdown ? (
           <div className="file-view__markdown"><MarkdownContent markdown={file.content} compact /></div>
         ) : (
           <CodeLines content={file.content} filename={file.name} />

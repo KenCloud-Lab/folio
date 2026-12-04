@@ -25,7 +25,8 @@ export function FeedItem({
   const isOwner = repository.publisherId === currentUser.id
   const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
   const excerpt = excerptFromMarkdown(repository.readme, 230)
-  const image = extractFirstImage(repository.readme)
+  const readmeImage = extractFirstImage(repository.readme)
+  const image = readmeImage ?? (repository.coverImage ? { src: repository.coverImage, alt: repository.name } : null)
   const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
     ?? plansForRepository(repository.id).find((item) => item.isActive)
   const price = plan ? `${formatCurrency(plan.price, plan.currency)} ${plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}` : ''

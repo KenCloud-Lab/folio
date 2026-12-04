@@ -16,14 +16,18 @@ import type {
   MockDatabase,
   Order,
   PaymentSettings,
+  RepositoryFile,
   Subscription,
   SubscriptionPlan,
   Theme,
 } from '../mock/types'
 import { createMockDatabase, CURRENT_USER_ID, COMMISSION_RATE } from '../mock/data'
 import { subscriptionGrantsAccess } from '../lib/access'
+import realRepoData from '../mock/realRepos.json'
 
-const STORAGE_KEY = 'folio.mock-database.v2'
+const STORAGE_KEY = 'folio.mock-database.v3'
+const REAL_REPO_IDS = new Set(['r8', 'r9'])
+const realFiles = (realRepoData.files as unknown as RepositoryFile[]).filter((file) => REAL_REPO_IDS.has(file.repositoryId))
 
 const makeId = (prefix: string): string => {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -44,12 +48,18 @@ const loadDatabase = (): MockDatabase => {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return createMockDatabase()
     const parsed = JSON.parse(raw) as MockDatabase
-    if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.repositories) || !Array.isArray(parsed.accessPolicies)) {
+    if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.repositories) || !Array.isArray(parsed.accessPolicies)) {
       return createMockDatabase()
     }
     if (!parsed.currentUserId || !parsed.users.some((user) => user.id === parsed.currentUserId)) {
       parsed.currentUserId = CURRENT_USER_ID
     }
+    // Real repository file bodies live in the generated bundle; do not duplicate
+    // them into localStorage, but restore them when a saved session is loaded.
+    parsed.files = [
+      ...(parsed.files ?? []).filter((file) => !REAL_REPO_IDS.has(file.repositoryId)),
+      ...realFiles,
+    ]
     return parsed
   } catch {
     return createMockDatabase()
@@ -149,7 +159,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+      const persisted = { ...db, files: db.files.filter((file) => !REAL_REPO_IDS.has(file.repositoryId)) }
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted))
     } catch {
       // Persistence is best-effort in the demo environment.
     }

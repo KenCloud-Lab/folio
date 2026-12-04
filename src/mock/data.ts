@@ -1,3 +1,4 @@
+import realRepoData from './realRepos.json'
 import type {
   AccessPolicy,
   Branch,
@@ -1313,16 +1314,24 @@ const publisherStats: PublisherStats[] = publisherIds.map((userId) => {
 
 export const COMMISSION_RATE = paymentSettings.commissionRate
 
+const realUsers = realRepoData.users as unknown as User[]
+const realPublisherStats = realRepoData.publisherStats as unknown as PublisherStats[]
+const realRepositories = realRepoData.repositories as unknown as Repository[]
+const realBranches = realRepoData.branches as unknown as Branch[]
+const realCommits = realRepoData.commits as unknown as Commit[]
+const realFiles = realRepoData.files as unknown as RepositoryFile[]
+const realAccessPolicies = realRepoData.accessPolicies as unknown as AccessPolicy[]
+
 export const createMockDatabase = (): MockDatabase => ({
-  version: 2,
+  version: 3,
   currentUserId: CURRENT_USER_ID,
-  users,
-  publisherStats,
-  repositories,
-  branches,
-  commits,
-  files,
-  accessPolicies,
+  users: [...users, ...realUsers],
+  publisherStats: [...publisherStats, ...realPublisherStats],
+  repositories: [...repositories, ...realRepositories],
+  branches: [...branches, ...realBranches],
+  commits: [...commits, ...realCommits],
+  files: [...files, ...realFiles],
+  accessPolicies: [...accessPolicies, ...realAccessPolicies],
   plans,
   subscriptions,
   orders,

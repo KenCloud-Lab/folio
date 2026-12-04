@@ -30,7 +30,11 @@ export default function App() {
       const anchor = target?.closest('a')
       if (!anchor) return
       if (anchor.target && anchor.target !== '_self') return
-      const url = new URL(anchor.href, window.location.href)
+      const href = anchor.getAttribute('href') ?? ''
+      // Only app-absolute repository/profile links open in a new tab. Relative
+      // README links (e.g. ./guide.md) must stay inside the repository reader.
+      if (!href.startsWith('/')) return
+      const url = new URL(href, window.location.origin)
       if (url.origin !== window.location.origin) return
       if (!/^\/(r|publishers)\//.test(url.pathname)) return
       event.preventDefault()

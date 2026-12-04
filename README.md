@@ -52,7 +52,8 @@ left sidebar entirely so the document can use the full width.
 - The right panel is a stack of rounded, background-only boxes (search, trending topics, popular
   publishers, popular repositories). Language/theme and the XINYUJI wordmark + tagline sit after a
   rule at the bottom, without a background box.
-- The rail search is identical on Discover and Following.
+- Both rails use the same order and behavior: search, trending topics, publishers, repositories.
+  Topic clicks filter the current feed in place on both pages.
 - Feed items include the first image from the repository README when one exists; otherwise the
   excerpt carries the post.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
@@ -72,9 +73,11 @@ left sidebar entirely so the document can use the full width.
 - Repository header: a sticky compact bar with the repository logo, `owner / repository-name`, the
   repository title, and the actions. The README/Files/Commits/About tabs sit directly below it.
 - Description, metadata and topics are collapsed by default; the Details button (before the manage
-  action) expands them, and scrolling collapses them again. The page-top spacing is part of the
-  sticky header, so the logo, owner/name and title never move between collapsed, expanded, or
-  scrolled states.
+  action) expands them. Once opened manually they stay open while scrolling. The page-top spacing
+  is part of the sticky header, so the logo, owner/name and title never move between collapsed,
+  expanded, or scrolled states.
+- The README outline stays pinned to the right below the measured height of the sticky header,
+  instead of sliding underneath the tabs.
 - Repository and publisher pages open in a new tab, hide the reader sidebar, use the full 1240px
   width, and offer a share action; both are public, directly linkable pages.
 - Tabs: README, Files, Commits, About.

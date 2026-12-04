@@ -1829,3 +1829,7 @@ a { color: inherit; }
   .page--repo { padding-top: 0; }
   .repo-head { padding-top: 18px; }
 }
+
+/* Keep the outline below the sticky repository header while scrolling. */
+.repo-rail { top: calc(var(--repo-head-height, 119px) + 10px); }
+.repo-rail .repo-toc { max-height: calc(100vh - var(--repo-head-height, 119px) - 40px); }

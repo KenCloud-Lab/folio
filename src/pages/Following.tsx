@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, RssSimple } from '@phosphor-icons/react'
+import { Plus, RssSimple, X } from '@phosphor-icons/react'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { FeedItem } from '../components/FeedItem'
@@ -19,20 +19,29 @@ export function FollowingPage() {
   } = useAppStore()
   const { t } = useI18n()
   const { toast } = useToast()
+  const [topic, setTopic] = useState('')
 
   const followedIds = new Set(followingPublisherIds)
   const followingPublishers = db.users.filter((user) => followedIds.has(user.id))
+  const publicRepos = useMemo(
+    () => db.repositories.filter((repository) => repository.visibility === 'public' && repository.status === 'published'),
+    [db.repositories],
+  )
+  const allTopics = useMemo(() => {
+    const counts = new Map<string, number>()
+    publicRepos.forEach((repository) => repository.topics.forEach((item) => counts.set(item, (counts.get(item) ?? 0) + 1)))
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  }, [publicRepos])
   const feed = useMemo(
     () =>
-      db.repositories
+      publicRepos
         .filter(
           (repository) =>
-            repository.visibility === 'public' &&
-            repository.status === 'published' &&
-            followedIds.has(repository.publisherId),
+            followedIds.has(repository.publisherId) &&
+            (!topic || repository.topics.includes(topic)),
         )
         .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
-    [db.repositories, followingPublisherIds],
+    [publicRepos, followingPublisherIds, topic],
   )
 
   const suggestedPublishers = db.users
@@ -47,10 +56,6 @@ export function FollowingPage() {
     )
     .sort((a, b) => b.subscriberCount - a.subscriberCount)
     .slice(0, 4)
-  const topicCounts = new Map<string, number>()
-  feed.forEach((repository) => repository.topics.forEach((topic) => topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1)))
-  const topics = [...topicCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
-
   const toggleFollow = (publisherId: string, name: string) => {
     toggleFollowPublisher(publisherId)
     toast(t('toast.followed', { name }), 'success')
@@ -64,12 +69,28 @@ export function FollowingPage() {
           {t('feed.followingMeta', { publishers: followingPublishers.length, repos: feed.length })}
         </p>
 
+        {topic ? (
+          <div className="bfeed-topic-line">
+            <span>{t('feed.topicLabel', { topic })}</span>
+            <button type="button" onClick={() => setTopic('')}>
+              <X size={12} />{t('feed.clearTopic')}
+            </button>
+          </div>
+        ) : null}
+
         {feed.length ? (
           <div className="bfeed-list">
             {feed.map((repository) => (
               <FeedItem key={repository.id} repository={repository} />
             ))}
           </div>
+        ) : followingPublishers.length && topic ? (
+          <EmptyState
+            icon={<RssSimple size={22} />}
+            title={t('discover.noResults')}
+            body={t('discover.noResultsBody')}
+            action={<button type="button" className="button button--secondary button--sm" onClick={() => setTopic('')}>{t('feed.clearTopic')}</button>}
+          />
         ) : (
           <EmptyState
             icon={<RssSimple size={22} />}
@@ -84,6 +105,19 @@ export function FollowingPage() {
         <div className="bfeed-rail__card">
           <div className="bfeed-rail__body">
         <RailSearch />
+        <section className="bfeed-rail__block">
+          <h3>{t('discover.trendingTopics')}</h3>
+          <div className="bfeed-rail__topics">
+            {allTopics.slice(0, 6).map(([item, count]) => (
+              <button key={item} type="button" onClick={() => setTopic(topic === item ? '' : item)} className={topic === item ? 'is-active' : ''}>
+                <span className="bfeed-rail__hash">#</span>
+                <span className="bfeed-rail__name">{item}</span>
+                <span className="bfeed-rail__count">{count}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
         {suggestedPublishers.length ? (
           <section className="bfeed-rail__block">
             <h3>{t('feed.suggestedPublishers')}</h3>
@@ -134,26 +168,7 @@ export function FollowingPage() {
           </section>
         ) : null}
 
-        {topics.length ? (
-          <section className="bfeed-rail__block">
-            <h3>{t('discover.trendingTopics')}</h3>
-            <div className="bfeed-rail__topics">
-              {topics.map(([topic, count]) => (
-                <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="bfeed-rail__topic-link">
-                  <span className="bfeed-rail__hash">#</span>
-                  <span className="bfeed-rail__name">{topic}</span>
-                  <span className="bfeed-rail__count">{count}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ) : null}
 
-        {!suggestedPublishers.length && !suggestedRepos.length && !topics.length ? (
-          <p className="bfeed-rail__empty">{t('feed.railEmpty')}</p>
-        ) : null}
-
-        <p className="bfeed-rail__note">{t('feed.followingNote')}</p>
                   </div>
           <RailFooter />
         </div>

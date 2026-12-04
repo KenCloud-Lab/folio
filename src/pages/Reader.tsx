@@ -118,7 +118,9 @@ export function RepositoryReaderView({
   const [activeHeading, setActiveHeading] = useState('')
   const [forceTree, setForceTree] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [headHeight, setHeadHeight] = useState(0)
   const contentRef = useRef<HTMLDivElement>(null)
+  const repoHeadRef = useRef<HTMLElement>(null)
 
   const commitById = useMemo(() => new Map(commits.map((commit) => [commit.id, commit])), [commits])
   const branchFiles = useMemo(() => files.filter((file) => file.branchId === branchId), [files, branchId])
@@ -178,7 +180,22 @@ export function RepositoryReaderView({
     setSelectedPath('')
     setSelectedCommitId('')
     setForceTree(false)
+    setExpanded(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repository.id])
+
+  useEffect(() => {
+    const header = repoHeadRef.current
+    if (!header) return
+    const update = () => setHeadHeight(Math.round(header.getBoundingClientRect().height))
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(header)
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', update)
+    }
   }, [repository.id])
 
   useEffect(() => {
@@ -204,19 +221,6 @@ export function RepositoryReaderView({
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [railKind, headingForToc, fileHeadings])
-
-  useEffect(() => {
-    if (!expanded) return
-    const onScroll = () => {
-      if (window.scrollY > 80) setExpanded(false)
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [expanded])
-
-  useEffect(() => {
-    setExpanded(false)
-  }, [repository.id])
 
   const openFile = (file: RepositoryFile) => {
     if (file.path === 'README.md') {
@@ -328,8 +332,8 @@ export function RepositoryReaderView({
   }
 
   return (
-    <div className="repo-view">
-      <header className={`repo-head ${expanded ? 'repo-head--expanded' : ''}`}>
+    <div className="repo-view" style={{ '--repo-head-height': `${headHeight}px` } as React.CSSProperties}>
+      <header ref={repoHeadRef} className={`repo-head ${expanded ? 'repo-head--expanded' : ''}`}>
         <div className="repo-bar">
           <img src={repository.avatar} alt="" className="repo-bar__logo" />
           <div className="repo-bar__identity">

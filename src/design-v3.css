@@ -1832,3 +1832,13 @@ a { color: inherit; }
 /* Keep the outline below the sticky repository header while scrolling. */
 .repo-rail { top: calc(var(--repo-head-height, 119px) + 10px); }
 .repo-rail .repo-toc { max-height: calc(100vh - var(--repo-head-height, 119px) - 40px); }
+
+/* Tighten the compact repository header so it does not push the reading view down. */
+.repo-bar { min-height: 46px; padding: 6px 2px; }
+.repo-tabs__item { padding-top: 7px; padding-bottom: 7px; }
+.repo-body { padding-top: 12px; }
+@media (max-width: 767px) {
+  .repo-bar { min-height: 44px; padding: 5px 0; }
+  .repo-tabs__item { padding-top: 7px; padding-bottom: 7px; }
+  .repo-body { padding-top: 10px; }
+}

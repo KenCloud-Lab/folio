@@ -1873,3 +1873,7 @@ a { color: inherit; }
 /* Reserve the scrollbar track so tabs with different heights do not shift
    the page horizontally when the scrollbar appears or disappears. */
 html { overflow-y: scroll; }
+
+/* Commits and About use the full content width instead of a reserved panel column. */
+.repo-body--wide { display: block; }
+.repo-body--wide .repo-content { width: 100%; max-width: none; }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -111,7 +111,12 @@ export function RepositoryReaderView({
   const repoDiscussionCount = db.discussions.filter((discussion) => discussion.repositoryId === repository.id).length
   const defaultBranch = branches.find((branch) => branch.isDefault) ?? branches[0]
 
-  const [tab, setTab] = useState<ReaderTab>('readme')
+  const [searchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const initialTab: ReaderTab = requestedTab === 'files' || requestedTab === 'commits' || requestedTab === 'discussions' || requestedTab === 'about'
+    ? requestedTab
+    : 'readme'
+  const [tab, setTab] = useState<ReaderTab>(initialTab)
   const [branchId, setBranchId] = useState(defaultBranch?.id ?? '')
   const [selectedPath, setSelectedPath] = useState('')
   const [selectedCommitId, setSelectedCommitId] = useState('')

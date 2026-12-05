@@ -5,6 +5,7 @@ import '@fontsource-variable/jetbrains-mono'
 import 'katex/dist/katex.min.css'
 import './styles.css'
 import './design-v3.css'
+import './feed-bluesky.css'
 import App from './App'
 
 

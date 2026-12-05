@@ -217,6 +217,7 @@ const en = {
   'feed.activity.code': 'Code update',
   'feed.activity.filesChanged': '{count} files changed',
   'feed.activity.fileChanged': '1 file changed',
+  'feed.viewImage': 'View image',
 
   'feed.followingMeta': '{publishers} publishers · {repos} repositories',
   'feed.noFollowingTitle': 'You are not following any publishers',
@@ -1831,6 +1832,7 @@ const zh: Dictionary = {
   'feed.activity.code': '代码更新',
   'feed.activity.filesChanged': '{count} 个文件变更',
   'feed.activity.fileChanged': '1 个文件变更',
+  'feed.viewImage': '查看图片',
 
   'feed.followingMeta': '{publishers} 位发布者 · {repos} 个仓库',
   'feed.noFollowingTitle': '你还没有关注任何发布者',

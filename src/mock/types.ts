@@ -48,6 +48,7 @@ export interface LatestCommit {
 export interface Repository {
   id: string
   name: string
+  displayTitle?: string
   fullName: string
   slug: string
   description: string

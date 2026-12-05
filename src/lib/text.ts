@@ -123,12 +123,96 @@ export const textMatches = (haystack: string, query: string): boolean => {
   }
 }
 
-export const extractFirstImage = (markdown: string): { src: string; alt: string } | null => {
+export const extractMeaningfulImage = (markdown: string): { src: string; alt: string } | null => {
   const pattern = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g
-  const badge = /(shields\.io|badgen\.net|badge|vercel\.com\/button|netlify\.com\/img|star-history)/i
+  const decorative = /(badge|shields\.io|badgen|hits|star-history|creativecommons|logo|icon|avatar|button|social|header|banner|sponsor|license|coverage|build-status|manhours|\/ico\/|favicon|qrcode|qr-code|wechat|gongzhong|public-account|promo|download-as-zip|v2ex\.co|imgur\.com)/i
   let match: RegExpExecArray | null
   while ((match = pattern.exec(markdown))) {
-    if (!badge.test(match[2])) return { alt: match[1], src: match[2] }
+    const alt = match[1]
+    const src = match[2]
+    if (/^data:/i.test(src)) continue
+    if (/\.gif(\?|$)/i.test(src)) continue
+    if (decorative.test(src) || decorative.test(alt)) continue
+    return { src, alt }
   }
   return null
+}
+
+const normalizePreviewText = (value: string): string =>
+  value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+const truncatePreview = (text: string, limit: number): string => {
+  if (text.length <= limit) return text
+  const slice = text.slice(0, limit).trim()
+  const sentenceEnds = [...slice.matchAll(/[.!?。！？](?:\s|$)/g)]
+  const last = sentenceEnds[sentenceEnds.length - 1]
+  if (last && (last.index ?? 0) > 80) return slice.slice(0, (last.index ?? 0) + 1).trim()
+  const lastSpace = slice.lastIndexOf(' ')
+  return `${(lastSpace > 80 ? slice.slice(0, lastSpace) : slice).trim()}…`
+}
+
+/**
+ * Select an editorial README preview instead of blindly slicing the file.
+ * It skips badge/TOC/install/contribution/license blocks, prefers a real
+ * introductory paragraph, and drops the preview when it duplicates the
+ * repository description.
+ */
+export const extractReadmePreview = (markdown: string, description = '', limit = 240): string => {
+  let source = markdown.replace(/\r/g, '')
+  source = source.replace(/^---[\s\S]*?---\s*/, '')
+  source = source.replace(/<!--[\s\S]*?-->/g, ' ')
+  source = source.replace(/<details[\s\S]*?<\/details>/gi, ' ')
+  source = source.replace(/```[\s\S]*?```/g, '\n\n')
+  source = source.replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
+  source = source.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+  source = source.replace(/^\[[^\]]+\]:\s*\S+.*$/gm, ' ')
+  source = source.replace(/<[^>]*>/g, ' ')
+
+  const blocks = source.split(/\n{2,}/)
+  const skipSection = /^(table of contents|contents|installation|install|setup|usage|contributing|contribution|license|licence|credits|acknowledg|changelog|faq|support|sponsor|sponsors|star history|references?|related|resources?)\b/i
+  const skipPromo = /(sponsor|sponsored|special thanks|open source work is supported|support me|check out my|my (macos|ios|android) app|buy me|affiliate|patreon|advertisement|apilayer|unified suite|one dashboard|one api key|欢迎\s*star|点个\s*star|star\s*支持|公众号|扫码|关注公众号|join our discord|community calls|easy-to-read website|clicking on \.|付费订阅墙|未翻译[^。]*付费|付费[^。]*未翻译)/i
+  const startsWithCommand = /^(npm|yarn|pnpm|npx|git clone|pip|pip3|docker|brew|curl|wget|cd |mkdir|sudo|composer|go get|cargo)\b/i
+  const descriptionNormalized = normalizePreviewText(description)
+  let section = ''
+
+  for (const raw of blocks) {
+    let block = raw.trim()
+    if (!block) continue
+    const heading = /^(#{1,6})[ \t]+(.+)$/m.exec(block)
+    if (heading) {
+      section = heading[2].replace(/[*_`#[\]]/g, '').trim()
+      block = block.replace(/^#{1,6}[ \t]+.*$/gm, '').trim()
+    }
+    if (!block) continue
+    if (skipSection.test(section)) continue
+    if (/^(?:[-*+]\s|\d+\.\s|\||>|<\/?[a-z])/im.test(block)) continue
+
+    const linkCount = (block.match(/\]\(/g) ?? []).length
+    const withoutLinks = block.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    const clean = withoutLinks.replace(/[*_`~]/g, '').replace(/\s+/g, ' ').trim()
+    if (clean.length < 60) continue
+    if (linkCount >= 2 && clean.split(/\s+/).length < 30) continue
+    const separators = (clean.match(/[∙·|]/g) ?? []).length
+    if (separators >= 4 && clean.length < 400) continue
+    if ((block.match(/\n/g) ?? []).length >= 3 && clean.length < 500) continue
+    if (/^[^\n]{2,}\s+[=\-]{3,}/.test(block)) continue
+    if (/^search the list at\b/i.test(clean)) continue
+    if (skipPromo.test(clean)) continue
+    if (startsWithCommand.test(clean)) continue
+    if (/\b(badges?|shields\.io|sponsors?|contributors?|license)\b/i.test(clean) && clean.length < 220) continue
+
+    if (descriptionNormalized) {
+      const candidate = normalizePreviewText(clean)
+      if (descriptionNormalized.length > 40 && (candidate.includes(descriptionNormalized) || descriptionNormalized.includes(candidate))) continue
+      const descriptionTokens = new Set(descriptionNormalized.split(' ').filter((token) => token.length > 3))
+      const candidateTokens = new Set(candidate.split(' ').filter((token) => token.length > 3))
+      if (descriptionTokens.size && candidateTokens.size) {
+        let intersection = 0
+        descriptionTokens.forEach((token) => { if (candidateTokens.has(token)) intersection += 1 })
+        if (intersection / Math.min(descriptionTokens.size, candidateTokens.size) >= 0.65) continue
+      }
+    }
+    return truncatePreview(clean, limit)
+  }
+  return ''
 }

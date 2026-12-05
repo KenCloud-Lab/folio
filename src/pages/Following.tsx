@@ -65,6 +65,7 @@ export function FollowingPage() {
     <div className="bfeed-page">
       <main className="bfeed-main">
         <FeedTabs />
+        <p className="bfeed-context">{t('following.subtitle')}</p>
         {topic ? (
           <div className="bfeed-topic-line">
             <span>{t('feed.topicLabel', { topic })}</span>
@@ -126,12 +127,14 @@ export function FollowingPage() {
                       <img src={publisher.avatar} alt="" />
                       <span>
                         <strong>{publisher.name}</strong>
-                        <small>{t('discover.publisherMeta', {
-                          repos: db.repositories.filter((repository) => repository.publisherId === publisher.id).length,
-                          subscribers: db.repositories
-                            .filter((repository) => repository.publisherId === publisher.id)
-                            .reduce((sum, repository) => sum + repository.subscriberCount, 0),
-                        })}</small>
+                        <small>
+                          @{publisher.username} · {t(
+                            db.repositories.filter((repository) => repository.publisherId === publisher.id).length === 1
+                              ? 'feed.publisherRepositoryOne'
+                              : 'feed.publisherRepositories',
+                            { count: db.repositories.filter((repository) => repository.publisherId === publisher.id).length },
+                          )}
+                        </small>
                       </span>
                     </Link>
                     <button

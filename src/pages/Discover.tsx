@@ -46,9 +46,9 @@ export function DiscoverPage() {
   const popularPublishers = publishers
     .map((publisher) => ({
       publisher,
-      followers: db.publisherStats.find((stats) => stats.userId === publisher.id)?.followers ?? 0,
+      reads: db.publisherStats.find((stats) => stats.userId === publisher.id)?.totalReads ?? 0,
     }))
-    .sort((a, b) => b.followers - a.followers)
+    .sort((a, b) => b.reads - a.reads)
     .slice(0, 4)
   const popularRepos = [...publicRepos].sort((a, b) => b.subscriberCount - a.subscriberCount).slice(0, 5)
 
@@ -113,15 +113,18 @@ export function DiscoverPage() {
           <section className="bfeed-rail__block">
             <h3>{t('discover.popularPublishers')}</h3>
             <div className="bfeed-rail__people">
-              {popularPublishers.map(({ publisher, followers }) => {
+              {popularPublishers.map(({ publisher }) => {
                 const following = followingPublisherIds.includes(publisher.id)
+                const repoCount = db.repositories.filter((repository) => repository.publisherId === publisher.id).length
                 return (
                   <div className="bfeed-person" key={publisher.id}>
                     <Link to={`/publishers/${publisher.username}`} className="bfeed-person__main">
                       <img src={publisher.avatar} alt="" />
                       <span>
                         <strong>{publisher.name}</strong>
-                        <small>{t('common.followers', { count: formatNumber(followers) })}</small>
+                        <small>
+                          @{publisher.username} · {t(repoCount === 1 ? 'feed.publisherRepositoryOne' : 'feed.publisherRepositories', { count: repoCount })}
+                        </small>
                       </span>
                     </Link>
                     <button

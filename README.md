@@ -70,9 +70,10 @@ when one is available.
 
 ### Discover and Following
 
-Both pages share one centered three-column shell: a sticky 256px left sidebar, a 620px continuous
-feed, and a 340px context rail. Both vertical rules span the full viewport height. There is no top navigation. The repository detail page hides the
-left sidebar entirely so the document can use the full width.
+Both pages share one centered three-column shell: a sticky 256px left sidebar, a 640px continuous
+editorial feed, and a 320px context rail. Both vertical rules span the full viewport height. There is
+no top navigation. The repository detail page hides the left sidebar entirely so the document can
+use the full width.
 
 - The centered shell keeps the sidebar next to the feed instead of pinning it to the browser edge.
 - The left sidebar starts with the current user's avatar, then Discover, Following, Search,
@@ -80,24 +81,25 @@ left sidebar entirely so the document can use the full width.
   repository entry.
 - The feed header has only the two Bluesky-style tabs, Discover and Following. There is no filter
   control in the feed itself; topics in the context rail drive discovery.
-- The right panel is a stack of rounded, background-only boxes (search, trending topics, popular
-  publishers, popular repositories). Language/theme and the XINYUJI wordmark + tagline sit after a
-  rule at the bottom, without a background box.
-- Both rails use the same order and behavior: search, trending topics, publishers, repositories.
-  Topic clicks filter the current feed in place on both pages.
-- Feed items include the first image from the repository README when one exists; otherwise the
-  excerpt carries the post.
+- The right panel is a flat stack of sections separated by fine rules: compact search, trending
+  topics, publishers, repositories. Language/theme and the XINYUJI wordmark + tagline sit after a
+  rule at the bottom, without a boxed background.
+- Discover topics filter the feed in place; Following shows the same topic links as search entries.
+- Feed items use a human-readable repository title (keeping the owner/slug as secondary metadata),
+  a two-line description and an editorial README preview. Images are only shown when the README
+  contains a meaningful content image; there is no forced OpenGraph cover.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
-  update time. It is deliberately separate from the subscription library. Its rail suggests
-  publishers and repositories instead of repeating the Discover charts.
+  update time, with a one-line context note. It is deliberately separate from the subscription
+  library. Its rail suggests publishers and repositories instead of repeating the Discover charts.
 - On laptops the sidebar collapses to an icon rail; on mobile it becomes a bottom navigation with
   a More sheet, and the context rail is hidden.
 - Creator Studio uses the same centered shell with a sticky 216px sidebar.
 - Publisher profiles drop the decorative banner and start directly with the identity block.
-- A feed item shows only: publisher, repository name, description, a short README excerpt, up to
-  three topics, free/paid with the monthly price, and one read or subscribe action. Feed media is the
-  first meaningful README image, falling back to the local cover; no commit counts, branch names,
-  hashes, or subscriber counts are shown.
+- A feed item shows: a de-duplicated publisher identity, human-readable repository title,
+  description, optional editorial README preview, optional meaningful image, a subtle activity row
+  (mirrored commit count and the actual `owner/repo`), at most two lightweight topics, and compact
+  Read / Save / Share actions. Free/paid/subscribed status is plain text, not a badge. Stars are
+  never presented as subscribers.
 - Topic selection filters the stream; the rail stays lightweight with text lists only.
 
 ### Discussions

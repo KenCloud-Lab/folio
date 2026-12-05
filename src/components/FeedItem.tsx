@@ -1,13 +1,23 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookmarkSimple, Check, Copy, DotsThree, Lock, Plus, Users } from '@phosphor-icons/react'
+import {
+  ArrowUpRight,
+  BookmarkSimple,
+  Check,
+  Copy,
+  DotsThree,
+  Lock,
+  Plus,
+  ShareNetwork,
+  Users,
+} from '@phosphor-icons/react'
 import type { Repository } from '../mock/types'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { useSubscribeModal } from './SubscribeDialog'
-import { Badge, useToast } from './ui'
+import { useToast } from './ui'
 import { getEntitledSubscription } from '../lib/access'
-import { excerptFromMarkdown, extractFirstImage } from '../lib/text'
+import { extractMeaningfulImage, extractReadmePreview } from '../lib/text'
 
 export function FeedItem({
   repository,
@@ -25,29 +35,50 @@ export function FeedItem({
   const entitled = getEntitledSubscription(subscriptionsForCurrentUser(), currentUser.id, repository.id)
   const isOwner = repository.publisherId === currentUser.id
   const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
-  const excerpt = excerptFromMarkdown(repository.readme, 230)
-  const readmeImage = extractFirstImage(repository.readme)
-  const cover = repository.coverImage ? { src: repository.coverImage, alt: repository.name } : null
-  const primaryImage = readmeImage ?? cover
+  const displayTitle = repository.displayTitle || repository.name
+  const preview = extractReadmePreview(repository.readme, repository.description)
+  const readmeImage = extractMeaningfulImage(repository.readme)
   const [imageFailed, setImageFailed] = useState(false)
-  const image = imageFailed && cover && primaryImage?.src !== cover.src ? cover : primaryImage
+  const image = readmeImage && !imageFailed ? readmeImage : null
+  const topics = repository.topics.slice(0, 2)
   const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
     ?? plansForRepository(repository.id).find((item) => item.isActive)
   const price = plan ? `${formatCurrency(plan.price, plan.currency)} ${plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}` : ''
 
+  const sameIdentity = Boolean(
+    publisher?.name && publisher?.username &&
+    publisher.name.toLowerCase().replace(/\s+/g, '') === publisher.username.toLowerCase().replace(/\s+/g, ''),
+  )
+
+  const repositoryUrl = `${window.location.origin}/r/${repository.slug}`
+
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/r/${repository.slug}`)
+      await navigator.clipboard.writeText(repositoryUrl)
       toast(t('toast.linkCopied'), 'success')
     } catch {
       toast(t('toast.copyFailed'), 'error')
     }
   }
 
+  const shareRepository = () => {
+    // Sharing in this prototype copies the canonical repository URL; native
+    // share sheets are intentionally avoided so the action is predictable.
+    copyLink()
+  }
+
   const toggleSaved = () => {
     toggleReadingList(repository.id)
     toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
   }
+
+  const statusLabel = isOwner
+    ? t('common.owner')
+    : entitled
+      ? t('common.subscribed')
+      : repository.accessModel === 'paid'
+        ? `${t('common.paid')}${price ? ` · ${price}` : ''}`
+        : t('common.free')
 
   return (
     <article className="bfeed-item">
@@ -57,7 +88,7 @@ export function FeedItem({
         </Link>
         <div className="bfeed-item__byline">
           <Link to={`/publishers/${publisher?.username}`} className="bfeed-item__publisher">{publisher?.name}</Link>
-          <span className="bfeed-item__handle">@{publisher?.username}</span>
+          {sameIdentity ? null : <span className="bfeed-item__handle">@{publisher?.username}</span>}
           <span className="bfeed-item__dot">·</span>
           <span className="bfeed-item__time" title={t('reader.updated', { date: formatRelative(repository.updatedAt) })}>
             {formatRelative(repository.updatedAt)}
@@ -81,62 +112,65 @@ export function FeedItem({
       </header>
 
       <Link to={`/r/${repository.slug}`} className="bfeed-item__body">
-        <h2 className="bfeed-item__title">{repository.name}</h2>
-        <p className="bfeed-item__desc">{repository.description}</p>
-        {excerpt ? <p className={`bfeed-item__excerpt ${image ? 'bfeed-item__excerpt--media' : ''}`}>{excerpt}</p> : null}
+        <h2 className="bfeed-item__title">{displayTitle}</h2>
+        {repository.description ? <p className="bfeed-item__desc">{repository.description}</p> : null}
+        {preview && !image ? <p className="bfeed-item__excerpt">{preview}</p> : null}
         {image ? (
           <img
             className="bfeed-item__media"
             src={image.src}
             alt={image.alt}
             loading="lazy"
+            referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
           />
         ) : null}
       </Link>
 
+      <div className="bfeed-item__activity">
+        {repository.commitCount > 0 ? <span>{repository.commitCount} {t('common.commitsShort')}</span> : null}
+        {displayTitle !== repository.name ? (
+          <code>{publisher?.username}/{repository.name}</code>
+        ) : null}
+      </div>
+
       <footer className="bfeed-item__foot">
         <div className="bfeed-item__topics">
-          {repository.topics.slice(0, 3).map((topic) => (
+          {topics.map((topic) => (
             onTopicSelect ? (
-              <button key={topic} type="button" className="topic-chip topic-chip--sm" onClick={() => onTopicSelect(topic)}>
-                {topic}
+              <button key={topic} type="button" className="bfeed-topic" onClick={() => onTopicSelect(topic)}>
+                <span>#</span>{topic}
               </button>
             ) : (
-              <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="topic-chip topic-chip--sm">
-                {topic}
+              <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="bfeed-topic">
+                <span>#</span>{topic}
               </Link>
             )
           ))}
         </div>
-        <div className="bfeed-item__meta">
-          <span className={`bfeed-item__access ${repository.accessModel === 'paid' ? 'bfeed-item__access--paid' : 'bfeed-item__access--free'}`}>
-            {repository.accessModel === 'paid' ? (
-              <>
-                <Lock size={11} />
-                {t('common.paid')}
-                {price ? <span className="bfeed-item__price">· {price}</span> : null}
-              </>
-            ) : (
-              <>
-                <Check size={11} />
-                {t('common.free')}
-              </>
-            )}
+        <div className="bfeed-item__actions">
+          <span className={`bfeed-item__status bfeed-item__status--${isOwner ? 'owner' : entitled ? 'subscribed' : repository.accessModel}`}>
+            {repository.accessModel === 'paid' && !entitled && !isOwner ? <Lock size={10} /> : null}
+            {statusLabel}
           </span>
-          {isOwner ? (
-            <Link to={`/r/${repository.slug}`} className="button button--ghost button--sm">{t('common.read')}</Link>
-          ) : entitled ? (
-            <>
-              <Badge variant="success">{t('common.subscribed')}</Badge>
-              <Link to={`/r/${repository.slug}`} className="button button--ghost button--sm">{t('common.read')}</Link>
-            </>
-          ) : repository.accessModel === 'paid' ? (
-            <button type="button" className="button button--primary button--sm" onClick={() => openSubscribe(repository.id)}>
-              <Plus size={12} />{t('common.subscribe')}
-            </button>
+          <button type="button" className="bfeed-action" onClick={toggleSaved} aria-pressed={inReadingList} title={inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}>
+            <BookmarkSimple size={14} weight={inReadingList ? 'fill' : 'regular'} />
+            <span>{inReadingList ? t('common.saved') : t('common.save')}</span>
+          </button>
+          <button type="button" className="bfeed-action" onClick={shareRepository} title={t('common.share')}>
+            <ShareNetwork size={14} />
+            <span>{t('common.share')}</span>
+          </button>
+          {isOwner || entitled || repository.accessModel === 'free' ? (
+            <Link to={`/r/${repository.slug}`} className="bfeed-action bfeed-action--read">
+              {entitled ? <Check size={13} /> : <ArrowUpRight size={13} />}
+              <span>{t('common.read')}</span>
+            </Link>
           ) : (
-            <Link to={`/r/${repository.slug}`} className="button button--secondary button--sm">{t('common.read')}</Link>
+            <button type="button" className="bfeed-action bfeed-action--subscribe" onClick={() => openSubscribe(repository.id)}>
+              <Plus size={13} />
+              <span>{t('common.subscribe')}</span>
+            </button>
           )}
         </div>
       </footer>

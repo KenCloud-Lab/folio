@@ -34,7 +34,51 @@ const currentUser: User = {
 }
 
 const catalogUsers = catalog.users as unknown as User[]
-const repositories = catalog.repositories as unknown as Repository[]
+const DISPLAY_TITLES: Record<string, string> = {
+  'free-programming-books': 'Free Programming Books',
+  'coding-interview-university': 'Coding Interview University',
+  'system-design-primer': 'System Design Primer',
+  'awesome': 'Awesome',
+  'public-apis': 'Public APIs',
+  'developer-roadmap': 'Developer Roadmap',
+  'build-your-own-x': 'Build Your Own X',
+  '996.ICU': '996.ICU',
+  'nocode': 'No Code',
+  'chinese-poetry': 'Chinese Poetry',
+  'HowToCook': 'How to Cook',
+  'the-book-of-secret-knowledge': 'The Book of Secret Knowledge',
+  'every-programmer-should-know': 'Every Programmer Should Know',
+  'document-style-guide': 'Document Style Guide',
+  'the-art-of-command-line': 'The Art of Command Line',
+  'GitHub-Chinese-Top-Charts': 'GitHub Chinese Top Charts',
+  'papers-we-love': 'Papers We Love',
+  'project-based-learning': 'Project-Based Learning',
+  'free-for-dev': 'Free for Dev',
+  'CS-Notes': 'CS Notes',
+  'JavaGuide': 'Java Guide',
+  'weekly': 'Weekly',
+  'awesome-chatgpt-prompts': 'Awesome ChatGPT Prompts',
+  'awesome-design-md': 'Awesome Design MD',
+  'andrej-karpathy-skills': 'Andrej Karpathy Skills',
+  'Prompt-Engineering-Guide': 'Prompt Engineering Guide',
+  'remote-jobs': 'Remote Jobs',
+  'LeetCodeAnimation': 'LeetCode Animation',
+  'You-Dont-Know-JS': "You Don't Know JS",
+  'Front-end-Developer-Interview-Questions': 'Front-end Developer Interview Questions',
+  'tldr': 'tldr',
+  'linux-command': 'Linux Command',
+  'hacker-laws': 'Hacker Laws',
+  'OpenYourMouth': 'Open Your Mouth',
+  'awesome-open-source-alternatives': 'Awesome Open Source Alternatives',
+  'awesome-for-non-programmers': 'Awesome for Non-Programmers',
+  'Github-Ranking': 'GitHub Ranking',
+  'dan-koe-notes-zh': 'Dan Koe 中文笔记',
+  'what-to-eat': '一饭封神 · What to Eat',
+}
+const repositories = (catalog.repositories as unknown as Repository[]).map((repository) => ({
+  ...repository,
+  displayTitle: DISPLAY_TITLES[repository.slug] ?? repository.name,
+}))
 const branches = catalog.branches as unknown as Branch[]
 const commits = catalog.commits as unknown as Commit[]
 const files = catalog.files as unknown as RepositoryFile[]

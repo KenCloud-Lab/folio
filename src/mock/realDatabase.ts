@@ -13,6 +13,7 @@ import type {
   PublisherStats,
   ReadingListItem,
   Repository,
+  RepositoryPostInteraction,
   RepositoryFile,
   Subscription,
   User,
@@ -306,6 +307,25 @@ const discussions: Discussion[] = [
   ),
 ]
 
+// Simulated platform engagement for the feed. These are intentionally not
+// derived from GitHub stars, forks or watchers; each repository gets a stable
+// mock baseline and the current reader starts with a few active states.
+const hashString = (value: string): number =>
+  Array.from(value).reduce((hash, character) => ((hash << 5) - hash + character.charCodeAt(0)) | 0, 0)
+
+const postInteractions: RepositoryPostInteraction[] = repositories.map((repository, index) => {
+  const hash = Math.abs(hashString(repository.slug))
+  const likedByCurrentUser = index % 7 === 0
+  const repostedByCurrentUser = index % 11 === 0
+  return {
+    repositoryId: repository.id,
+    likeCount: 90 + (hash % 4800),
+    repostCount: 4 + ((hash >>> 3) % 900),
+    likedUserIds: likedByCurrentUser ? [CURRENT_USER_ID] : [],
+    repostedUserIds: repostedByCurrentUser ? [CURRENT_USER_ID] : [],
+  }
+})
+
 const readingList: ReadingListItem[] = ['free-programming-books', 'system-design-primer', 'dan-koe-notes-zh'].map((slug, index) => ({
   id: `rl-${index + 1}`,
   userId: CURRENT_USER_ID,
@@ -340,6 +360,7 @@ export const createMockDatabase = (): MockDatabase => ({
   orders: [] as Order[],
   notifications: [],
   readingList,
+  postInteractions,
   discussions,
   followingPublisherIds,
   paymentSettings: {

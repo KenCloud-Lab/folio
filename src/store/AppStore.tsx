@@ -58,6 +58,7 @@ const loadDatabase = (): MockDatabase => {
         : fresh.currentUserId,
       discussions: Array.isArray(parsed.discussions) ? parsed.discussions : fresh.discussions,
       readingList: Array.isArray(parsed.readingList) ? parsed.readingList : fresh.readingList,
+      postInteractions: Array.isArray(parsed.postInteractions) ? parsed.postInteractions : fresh.postInteractions,
       followingPublisherIds: Array.isArray(parsed.followingPublisherIds) ? parsed.followingPublisherIds : fresh.followingPublisherIds,
       subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : fresh.subscriptions,
       orders: Array.isArray(parsed.orders) ? parsed.orders : fresh.orders,
@@ -144,6 +145,8 @@ interface AppStore {
   markAllNotificationsRead: () => void
   toggleFollowPublisher: (publisherId: string) => void
   toggleReadingList: (repositoryId: string) => void
+  togglePostLike: (repositoryId: string) => void
+  togglePostRepost: (repositoryId: string) => void
   createDiscussion: (input: {
     repositoryId: string
     title: string
@@ -180,6 +183,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         currentUserId: db.currentUserId,
         discussions: db.discussions,
         readingList: db.readingList,
+        postInteractions: db.postInteractions,
         followingPublisherIds: db.followingPublisherIds,
         subscriptions: db.subscriptions,
         orders: db.orders,
@@ -306,6 +310,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
               ...previous.readingList,
               { id: makeId('read'), userId: previous.currentUserId, repositoryId, addedAt: new Date().toISOString() },
             ],
+      }
+    })
+  }, [])
+
+  const togglePostLike = useCallback((repositoryId: string) => {
+    setDb((previous) => {
+      const userId = previous.currentUserId
+      return {
+        ...previous,
+        postInteractions: previous.postInteractions.map((interaction) => {
+          if (interaction.repositoryId !== repositoryId) return interaction
+          const liked = interaction.likedUserIds.includes(userId)
+          return {
+            ...interaction,
+            likeCount: Math.max(0, interaction.likeCount + (liked ? -1 : 1)),
+            likedUserIds: liked
+              ? interaction.likedUserIds.filter((id) => id !== userId)
+              : [...interaction.likedUserIds, userId],
+          }
+        }),
+      }
+    })
+  }, [])
+
+  const togglePostRepost = useCallback((repositoryId: string) => {
+    setDb((previous) => {
+      const userId = previous.currentUserId
+      return {
+        ...previous,
+        postInteractions: previous.postInteractions.map((interaction) => {
+          if (interaction.repositoryId !== repositoryId) return interaction
+          const reposted = interaction.repostedUserIds.includes(userId)
+          return {
+            ...interaction,
+            repostCount: Math.max(0, interaction.repostCount + (reposted ? -1 : 1)),
+            repostedUserIds: reposted
+              ? interaction.repostedUserIds.filter((id) => id !== userId)
+              : [...interaction.repostedUserIds, userId],
+          }
+        }),
       }
     })
   }, [])
@@ -650,6 +694,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     markAllNotificationsRead,
     toggleFollowPublisher,
     toggleReadingList,
+    togglePostLike,
+    togglePostRepost,
     createDiscussion,
     addDiscussionComment,
     toggleDiscussionReaction,
@@ -686,6 +732,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     markAllNotificationsRead,
     toggleFollowPublisher,
     toggleReadingList,
+    togglePostLike,
+    togglePostRepost,
     createDiscussion,
     addDiscussionComment,
     toggleDiscussionReaction,

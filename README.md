@@ -97,9 +97,13 @@ use the full width.
 - Repository Activity sits directly below the card: a meaningful latest-commit message plus
   file/type scale, with no repeated timestamp and no repository path. Merge, chore, auto-update and
   technical commit messages are suppressed; no fake activity is generated.
-- Topics are plain inline links, not pills. The action bar uses Lucide icons for Discussion, Save,
-  Share and Read/Subscribe, with a real discussion count when one exists. Read includes a visible
-  label and an “Open repository” tooltip. Free/paid/subscribed is kept as quiet secondary text.
+- Topics are plain inline links, not pills. The six-action bar follows Bluesky exactly: Discuss,
+  Repost, Like, Bookmark, Share, More. Discussion counts come from real discussion data; Like and
+  Repost counts are simulated platform engagement stored separately from GitHub Stars. Free / paid /
+  subscribed is kept as quiet secondary text.
+- Repost, Like and Bookmark persist per user and toggle without double-counting. Repost is an
+  in-product state, not a copy-link action. More contains Open repository, Copy link, View publisher,
+  reading-list controls and clearly labelled `Soon` entries for hide/mute/report.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
   update time, with a one-line context note. It is deliberately separate from the subscription
   library. Its rail suggests publishers and repositories instead of repeating the Discover charts.
@@ -108,8 +112,9 @@ use the full width.
 - Creator Studio uses the same centered shell with a sticky 216px sidebar.
 - Publisher profiles drop the decorative banner and start directly with the identity block.
 - A post shows only what exists: de-duplicated author identity, Repository Preview Card, optional
-  activity, up to two topics, quiet access status and a four-action bar. Stars are never presented as
-  subscribers. See `screenshots/feed-preview-after-discover.png` for the current desktop timeline.
+  activity, up to two topics, quiet access status and the six-action Bluesky bar. Stars are never
+  presented as subscribers. See `screenshots/feed-actions-after-discover.png` for the current desktop
+  timeline.
 - Topic selection filters the stream; the rail stays lightweight with text lists only.
 
 ### Discussions

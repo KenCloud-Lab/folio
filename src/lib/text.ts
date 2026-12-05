@@ -216,3 +216,19 @@ export const extractReadmePreview = (markdown: string, description = '', limit =
   }
   return ''
 }
+
+
+/** Bluesky-style compact engagement numbers: 114, 2.9K, 9.1K, 1.2M. */
+export const formatCompactCount = (value: number): string => {
+  if (!Number.isFinite(value) || value <= 0) return ''
+  if (value < 1000) return String(Math.round(value))
+  const units = [
+    { size: 1_000_000_000, suffix: 'B' },
+    { size: 1_000_000, suffix: 'M' },
+    { size: 1_000, suffix: 'K' },
+  ]
+  const unit = units.find((candidate) => value >= candidate.size)!
+  const scaled = value / unit.size
+  const digits = scaled >= 100 ? 0 : 1
+  return `${scaled.toFixed(digits).replace(/\.0$/, '')}${unit.suffix}`
+}

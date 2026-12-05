@@ -1,17 +1,20 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Bookmark,
-  BookOpen,
   Copy,
+  Ellipsis,
   ExternalLink,
+  Flag,
   GitCommit,
+  Heart,
   Lock,
   MessageCircle,
-  MoreHorizontal,
-  Plus,
-  Share2,
+  Repeat2,
+  Share,
   User,
+  EyeOff,
+  VolumeX,
 } from 'lucide-react'
 import type { Repository, User as Publisher } from '../mock/types'
 import { useAppStore } from '../store/AppStore'
@@ -19,7 +22,7 @@ import { useI18n } from '../i18n'
 import { useSubscribeModal } from './SubscribeDialog'
 import { useToast } from './ui'
 import { getEntitledSubscription } from '../lib/access'
-import { extractMeaningfulImage, extractReadmePreview } from '../lib/text'
+import { extractMeaningfulImage, extractReadmePreview, formatCompactCount } from '../lib/text'
 import { getRepositoryActivity, type RepositoryActivity as Activity } from '../lib/activity'
 
 function PostAvatar({ publisher }: { publisher?: Publisher }) {
@@ -35,13 +38,11 @@ function AuthorMeta({
   sameIdentity,
   time,
   fullTime,
-  more,
 }: {
   publisher?: Publisher
   sameIdentity: boolean
   time: string
   fullTime: string
-  more: ReactNode
 }) {
   return (
     <div className="bfeed-post__author">
@@ -53,7 +54,6 @@ function AuthorMeta({
           <span className="bfeed-post__time" title={fullTime}>{time}</span>
         </>
       ) : null}
-      <div className="bfeed-post__more">{more}</div>
     </div>
   )
 }
@@ -170,67 +170,96 @@ function RepositoryActivity({ activity, href }: { activity: Activity; href: stri
 function PostActions({
   discussionCount,
   discussionHref,
+  reposted,
+  repostCount,
+  liked,
+  likeCount,
   saved,
+  onRepost,
+  onLike,
   onSave,
   onShare,
-  canRead,
-  readHref,
-  onSubscribe,
+  more,
 }: {
   discussionCount: number
   discussionHref: string
+  reposted: boolean
+  repostCount: number
+  liked: boolean
+  likeCount: number
   saved: boolean
+  onRepost: () => void
+  onLike: () => void
   onSave: () => void
   onShare: () => void
-  canRead: boolean
-  readHref: string
-  onSubscribe: () => void
+  more: ReactNode
 }) {
-  const { t } = useI18n()
+  const { t, formatNumber } = useI18n()
+  const withCount = (label: string, count: number) => count > 0 ? `${label} · ${formatNumber(count)}` : label
+
   return (
     <div className="bfeed-post__actions">
-      <Link to={discussionHref} className="bfeed-post__action" aria-label={t('discussions.tab')} title={t('discussions.tab')} data-tooltip={t('discussions.tab')}>
-        <MessageCircle size={16} />
-        {discussionCount > 0 ? <span>{discussionCount}</span> : null}
+      <Link
+        to={discussionHref}
+        className="bfeed-post__action"
+        aria-label={withCount(t('feed.discuss'), discussionCount)}
+        title={withCount(t('feed.discuss'), discussionCount)}
+        data-tooltip={withCount(t('feed.discuss'), discussionCount)}
+      >
+        <MessageCircle size={20} strokeWidth={1.8} />
+        {discussionCount > 0 ? <span>{formatCompactCount(discussionCount)}</span> : null}
       </Link>
+
+      <button
+        type="button"
+        className={`bfeed-post__action ${reposted ? 'bfeed-post__action--reposted' : ''}`}
+        onClick={onRepost}
+        aria-label={withCount(t('feed.repost'), repostCount)}
+        title={withCount(t('feed.repost'), repostCount)}
+        data-tooltip={withCount(t('feed.repost'), repostCount)}
+        aria-pressed={reposted}
+      >
+        <Repeat2 size={20} strokeWidth={1.8} />
+        {repostCount > 0 ? <span>{formatCompactCount(repostCount)}</span> : null}
+      </button>
+
+      <button
+        type="button"
+        className={`bfeed-post__action ${liked ? 'bfeed-post__action--liked' : ''}`}
+        onClick={onLike}
+        aria-label={withCount(t('feed.like'), likeCount)}
+        title={withCount(t('feed.like'), likeCount)}
+        data-tooltip={withCount(t('feed.like'), likeCount)}
+        aria-pressed={liked}
+      >
+        <Heart size={20} strokeWidth={1.8} fill={liked ? 'currentColor' : 'none'} />
+        {likeCount > 0 ? <span>{formatCompactCount(likeCount)}</span> : null}
+      </button>
+
+      <button
+        type="button"
+        className={`bfeed-post__action ${saved ? 'bfeed-post__action--saved' : ''}`}
+        onClick={onSave}
+        aria-label={saved ? t('reader.removeFromList') : t('reader.saveToList')}
+        title={t('common.save')}
+        data-tooltip={t('common.save')}
+        aria-pressed={saved}
+      >
+        <Bookmark size={20} strokeWidth={1.8} fill={saved ? 'currentColor' : 'none'} />
+      </button>
+
       <button
         type="button"
         className="bfeed-post__action"
-        onClick={onSave}
-        aria-label={saved ? t('reader.removeFromList') : t('reader.saveToList')}
-        title={saved ? t('reader.removeFromList') : t('reader.saveToList')}
-        data-tooltip={saved ? t('reader.removeFromList') : t('reader.saveToList')}
-        aria-pressed={saved}
+        onClick={onShare}
+        aria-label={t('common.share')}
+        title={t('common.share')}
+        data-tooltip={t('common.share')}
       >
-        <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+        <Share size={20} strokeWidth={1.8} />
       </button>
-      <button type="button" className="bfeed-post__action" onClick={onShare} aria-label={t('common.share')} title={t('common.share')} data-tooltip={t('common.share')}>
-        <Share2 size={16} />
-      </button>
-      {canRead ? (
-        <Link
-          to={readHref}
-          className="bfeed-post__action bfeed-post__action--read"
-          aria-label={t('feed.openRepository')}
-          title={t('feed.openRepository')}
-          data-tooltip={t('feed.openRepository')}
-        >
-          <BookOpen size={16} />
-          <span>{t('common.read')}</span>
-        </Link>
-      ) : (
-        <button
-          type="button"
-          className="bfeed-post__action bfeed-post__action--read"
-          onClick={onSubscribe}
-          aria-label={t('common.subscribe')}
-          title={t('common.subscribe')}
-          data-tooltip={t('common.subscribe')}
-        >
-          <Plus size={16} />
-          <span>{t('common.subscribe')}</span>
-        </button>
-      )}
+
+      {more}
     </div>
   )
 }
@@ -242,7 +271,7 @@ export function FeedItem({
   repository: Repository
   onTopicSelect?: (topic: string) => void
 }) {
-  const { db, currentUser, userById, subscriptionsForCurrentUser, toggleReadingList, plansForRepository } = useAppStore()
+  const { db, currentUser, userById, subscriptionsForCurrentUser, toggleReadingList, togglePostLike, togglePostRepost, plansForRepository } = useAppStore()
   const { t, formatRelative, formatDate, formatCurrency } = useI18n()
   const { openSubscribe } = useSubscribeModal()
   const { toast } = useToast()
@@ -261,13 +290,20 @@ export function FeedItem({
     (source, index, list): source is string => Boolean(source) && list.indexOf(source) === index,
   )
   const [coverIndex, setCoverIndex] = useState(0)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreWrapRef = useRef<HTMLDivElement>(null)
+  const moreButtonRef = useRef<HTMLButtonElement>(null)
   const coverSrc = coverCandidates[coverIndex] ?? null
   const topics = repository.topics.slice(0, 2)
   const discussionCount = db.discussions.filter((discussion) => discussion.repositoryId === repository.id).length
+  const postInteraction = db.postInteractions.find((interaction) => interaction.repositoryId === repository.id)
+  const liked = postInteraction?.likedUserIds.includes(currentUser.id) ?? false
+  const reposted = postInteraction?.repostedUserIds.includes(currentUser.id) ?? false
+  const likeCount = postInteraction?.likeCount ?? 0
+  const repostCount = postInteraction?.repostCount ?? 0
   const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
     ?? plansForRepository(repository.id).find((item) => item.isActive)
   const price = plan ? `${formatCurrency(plan.price, plan.currency)} ${plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}` : ''
-  const canRead = Boolean(isOwner || entitled || repository.accessModel === 'free')
   const repositoryHref = `/r/${repository.slug}`
   const discussionHref = `/r/${repository.slug}?tab=discussions`
   const fullTime = formatDate(updatedDate, { dateStyle: 'medium', timeStyle: 'short' })
@@ -293,6 +329,16 @@ export function FeedItem({
     toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
   }
 
+  const toggleLike = () => {
+    togglePostLike(repository.id)
+    toast(liked ? t('toast.unliked') : t('toast.liked'), 'success')
+  }
+
+  const toggleRepost = () => {
+    togglePostRepost(repository.id)
+    toast(reposted ? t('toast.repostRemoved') : t('toast.reposted'), 'success')
+  }
+
   const statusLabel = isOwner
     ? t('common.owner')
     : entitled
@@ -301,22 +347,80 @@ export function FeedItem({
         ? `${t('common.paid')}${price ? ` · ${price}` : ''}`
         : t('common.free')
 
+  useEffect(() => {
+    if (!moreOpen) return
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!moreWrapRef.current?.contains(event.target as Node)) setMoreOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false)
+        moreButtonRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    const frame = requestAnimationFrame(() => {
+      moreWrapRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    })
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+      cancelAnimationFrame(frame)
+    }
+  }, [moreOpen])
+
+  const closeMore = () => setMoreOpen(false)
+
   const moreMenu = (
-    <details className="bfeed-post__more-menu">
-      <summary aria-label={t('reader.more')} title={t('reader.more')}><MoreHorizontal size={18} /></summary>
-      <div className="bfeed-post__menu">
-        <button type="button" onClick={(event) => { toggleSaved(); event.currentTarget.closest('details')?.removeAttribute('open') }}>
-          <Bookmark size={14} fill={inReadingList ? 'currentColor' : 'none'} />
-          {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
-        </button>
-        <button type="button" onClick={(event) => { copyLink(); event.currentTarget.closest('details')?.removeAttribute('open') }}>
-          <Copy size={14} />{t('common.copyLink')}
-        </button>
-        <Link to={`/publishers/${publisher?.username}`}>
-          <User size={14} />{t('common.viewPublisher')}
-        </Link>
-      </div>
-    </details>
+    <div className="bfeed-post__more-wrap" ref={moreWrapRef}>
+      <button
+        ref={moreButtonRef}
+        type="button"
+        className={`bfeed-post__action ${moreOpen ? 'is-active' : ''}`}
+        onClick={() => setMoreOpen((open) => !open)}
+        aria-label={t('feed.more')}
+        title={t('feed.more')}
+        data-tooltip={t('feed.more')}
+        aria-haspopup="menu"
+        aria-expanded={moreOpen}
+      >
+        <Ellipsis size={20} strokeWidth={1.8} />
+      </button>
+      {moreOpen ? (
+        <div className="bfeed-post__more-panel" role="menu" aria-label={t('feed.more')}>
+          <Link to={repositoryHref} role="menuitem" onClick={closeMore}>
+            <ExternalLink size={16} />{t('feed.openRepository')}
+          </Link>
+          <button type="button" role="menuitem" onClick={() => { copyLink(); closeMore() }}>
+            <Copy size={16} />{t('common.copyLink')}
+          </button>
+          <Link to={`/publishers/${publisher?.username}`} role="menuitem" onClick={closeMore}>
+            <User size={16} />{t('common.viewPublisher')}
+          </Link>
+          <div className="bfeed-post__menu-separator" role="separator" />
+          <button type="button" role="menuitem" onClick={() => { toggleSaved(); closeMore() }}>
+            <Bookmark size={16} fill={inReadingList ? 'currentColor' : 'none'} />
+            {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
+          </button>
+          {repository.accessModel === 'paid' && !entitled && !isOwner ? (
+            <button type="button" role="menuitem" onClick={() => { closeMore(); openSubscribe(repository.id) }}>
+              <Lock size={16} />{t('common.subscribe')}
+            </button>
+          ) : null}
+          <div className="bfeed-post__menu-separator" role="separator" />
+          <button type="button" role="menuitem" disabled aria-disabled="true">
+            <EyeOff size={16} />{t('feed.more.hide')}<span className="bfeed-post__menu-soon">{t('common.soon')}</span>
+          </button>
+          <button type="button" role="menuitem" disabled aria-disabled="true">
+            <VolumeX size={16} />{t('feed.more.mute')}<span className="bfeed-post__menu-soon">{t('common.soon')}</span>
+          </button>
+          <button type="button" role="menuitem" disabled aria-disabled="true">
+            <Flag size={16} />{t('feed.more.report')}<span className="bfeed-post__menu-soon">{t('common.soon')}</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
   )
 
   return (
@@ -329,7 +433,6 @@ export function FeedItem({
           sameIdentity={sameIdentity}
           time={formatRelative(updatedDate)}
           fullTime={fullTime}
-          more={moreMenu}
         />
 
         <RepositoryPreviewCard
@@ -367,12 +470,16 @@ export function FeedItem({
         <PostActions
           discussionCount={discussionCount}
           discussionHref={discussionHref}
+          reposted={reposted}
+          repostCount={repostCount}
+          liked={liked}
+          likeCount={likeCount}
           saved={inReadingList}
+          onRepost={toggleRepost}
+          onLike={toggleLike}
           onSave={toggleSaved}
           onShare={copyLink}
-          canRead={canRead}
-          readHref={repositoryHref}
-          onSubscribe={() => openSubscribe(repository.id)}
+          more={moreMenu}
         />
       </div>
     </article>

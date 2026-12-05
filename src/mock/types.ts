@@ -235,8 +235,17 @@ export interface Preferences {
   theme: Theme
 }
 
-export interface RepositoryPostInteraction {
-  repositoryId: string
+export interface Post {
+  id: string
+  authorId: string
+  content: string
+  createdAt: string
+  repositoryId: string | null
+  repostOfId: string | null
+}
+
+export interface PostInteraction {
+  postId: string
   likeCount: number
   repostCount: number
   likedUserIds: string[]
@@ -258,7 +267,8 @@ export interface MockDatabase {
   orders: Order[]
   notifications: Notification[]
   readingList: ReadingListItem[]
-  postInteractions: RepositoryPostInteraction[]
+  posts: Post[]
+  postInteractions: PostInteraction[]
   discussions: Discussion[]
   followingPublisherIds: string[]
   paymentSettings: PaymentSettings

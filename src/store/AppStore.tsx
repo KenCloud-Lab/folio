@@ -19,6 +19,7 @@ import type {
   DiscussionStatus,
   DiscussionType,
   PaymentSettings,
+  Post,
   ReactionKey,
   RepositoryFile,
   Subscription,
@@ -28,7 +29,7 @@ import type {
 import { createMockDatabase, CURRENT_USER_ID, COMMISSION_RATE } from '../mock/realDatabase'
 import { subscriptionGrantsAccess } from '../lib/access'
 
-const STORAGE_KEY = 'folio.mock-database.v5'
+const STORAGE_KEY = 'folio.mock-database.v6'
 
 const makeId = (prefix: string): string => {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -50,7 +51,7 @@ const loadDatabase = (): MockDatabase => {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return fresh
     const parsed = JSON.parse(raw) as Partial<MockDatabase>
-    if (!parsed || parsed.version !== 5) return fresh
+    if (!parsed || parsed.version !== 6) return fresh
     return {
       ...fresh,
       currentUserId: parsed.currentUserId && fresh.users.some((user) => user.id === parsed.currentUserId)
@@ -58,6 +59,7 @@ const loadDatabase = (): MockDatabase => {
         : fresh.currentUserId,
       discussions: Array.isArray(parsed.discussions) ? parsed.discussions : fresh.discussions,
       readingList: Array.isArray(parsed.readingList) ? parsed.readingList : fresh.readingList,
+      posts: Array.isArray(parsed.posts) ? parsed.posts : fresh.posts,
       postInteractions: Array.isArray(parsed.postInteractions) ? parsed.postInteractions : fresh.postInteractions,
       followingPublisherIds: Array.isArray(parsed.followingPublisherIds) ? parsed.followingPublisherIds : fresh.followingPublisherIds,
       subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : fresh.subscriptions,
@@ -145,8 +147,9 @@ interface AppStore {
   markAllNotificationsRead: () => void
   toggleFollowPublisher: (publisherId: string) => void
   toggleReadingList: (repositoryId: string) => void
-  togglePostLike: (repositoryId: string) => void
-  togglePostRepost: (repositoryId: string) => void
+  togglePostLike: (postId: string) => void
+  togglePostRepost: (postId: string) => void
+  createPost: (input: { content: string; repositoryId: string | null }) => string
   createDiscussion: (input: {
     repositoryId: string
     title: string
@@ -183,6 +186,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         currentUserId: db.currentUserId,
         discussions: db.discussions,
         readingList: db.readingList,
+        posts: db.posts,
         postInteractions: db.postInteractions,
         followingPublisherIds: db.followingPublisherIds,
         subscriptions: db.subscriptions,
@@ -314,13 +318,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const togglePostLike = useCallback((repositoryId: string) => {
+  const togglePostLike = useCallback((postId: string) => {
     setDb((previous) => {
       const userId = previous.currentUserId
       return {
         ...previous,
         postInteractions: previous.postInteractions.map((interaction) => {
-          if (interaction.repositoryId !== repositoryId) return interaction
+          if (interaction.postId !== postId) return interaction
           const liked = interaction.likedUserIds.includes(userId)
           return {
             ...interaction,
@@ -334,24 +338,81 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const togglePostRepost = useCallback((repositoryId: string) => {
+  const togglePostRepost = useCallback((postId: string) => {
     setDb((previous) => {
       const userId = previous.currentUserId
+      const source = previous.posts.find((post) => post.id === postId)
+      if (!source) return previous
+      const original = source.repostOfId
+        ? previous.posts.find((post) => post.id === source.repostOfId) ?? source
+        : source
+      const existingRepost = previous.posts.find(
+        (post) => post.authorId === userId && post.repostOfId === original.id,
+      )
+      const interaction = previous.postInteractions.find((item) => item.postId === original.id)
+      const reposted = Boolean(existingRepost) || Boolean(interaction?.repostedUserIds.includes(userId))
+
+      const postInteractions = interaction
+        ? previous.postInteractions.map((item) => item.postId === original.id
+          ? {
+              ...item,
+              repostCount: Math.max(0, item.repostCount + (reposted ? -1 : 1)),
+              repostedUserIds: reposted
+                ? item.repostedUserIds.filter((id) => id !== userId)
+                : [...item.repostedUserIds, userId],
+            }
+          : item)
+        : [
+            ...previous.postInteractions,
+            {
+              postId: original.id,
+              likeCount: 0,
+              repostCount: reposted ? 0 : 1,
+              likedUserIds: [],
+              repostedUserIds: reposted ? [] : [userId],
+            },
+          ]
+
+      const posts = reposted
+        ? previous.posts.filter((post) => !(post.authorId === userId && post.repostOfId === original.id))
+        : [
+            {
+              id: makeId('post-repost'),
+              authorId: userId,
+              content: '',
+              createdAt: new Date().toISOString(),
+              repositoryId: original.repositoryId,
+              repostOfId: original.id,
+            },
+            ...previous.posts,
+          ]
+
+      return { ...previous, posts, postInteractions }
+    })
+  }, [])
+
+  const createPost = useCallback((input: { content: string; repositoryId: string | null }): string => {
+    const id = makeId('post')
+    const createdAt = new Date().toISOString()
+    setDb((previous) => {
+      const post: Post = {
+        id,
+        authorId: previous.currentUserId,
+        content: input.content.trim(),
+        createdAt,
+        repositoryId: input.repositoryId,
+        repostOfId: null,
+      }
       return {
         ...previous,
-        postInteractions: previous.postInteractions.map((interaction) => {
-          if (interaction.repositoryId !== repositoryId) return interaction
-          const reposted = interaction.repostedUserIds.includes(userId)
-          return {
-            ...interaction,
-            repostCount: Math.max(0, interaction.repostCount + (reposted ? -1 : 1)),
-            repostedUserIds: reposted
-              ? interaction.repostedUserIds.filter((id) => id !== userId)
-              : [...interaction.repostedUserIds, userId],
-          }
-        }),
+        posts: [post, ...previous.posts],
+        postInteractions: [
+          ...previous.postInteractions,
+          { postId: id, likeCount: 0, repostCount: 0, likedUserIds: [], repostedUserIds: [] },
+        ],
       }
     })
+    return id
   }, [])
 
   const setSubscriptionArchived = useCallback((subscriptionId: string, archived: boolean) => {
@@ -696,6 +757,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     toggleReadingList,
     togglePostLike,
     togglePostRepost,
+    createPost,
     createDiscussion,
     addDiscussionComment,
     toggleDiscussionReaction,
@@ -734,6 +796,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     toggleReadingList,
     togglePostLike,
     togglePostRepost,
+    createPost,
     createDiscussion,
     addDiscussionComment,
     toggleDiscussionReaction,

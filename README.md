@@ -12,7 +12,7 @@ watch mock subscribers and earnings.
 **The catalogue is real.** 39 public GitHub repositories are mirrored into the prototype and every
 synthetic demo repository has been removed. The app is still a frontend prototype: there is no
 backend, Git protocol, analytics tracker or payment provider. Mutable state is persisted in
-`localStorage` under `folio.mock-database.v5`.
+`localStorage` under `folio.mock-database.v6`.
 
 ## Run
 
@@ -88,18 +88,19 @@ use the full width.
 - Discover and Following each carry one quiet context line under the tabs. The rule between the feed
   and the right rail is a page-level divider that reaches both the top and bottom of the viewport,
   matching the left navigation rule.
-- Feed items are Bluesky-style posts with an X/Twitter-style Repository Preview Card. A fixed 44px
-  avatar rail and one content column hold the author row and card; there is no separate repository
-  title or description above the card.
+- A feed item is a user-authored Post with an optional X/Twitter-style Repository Preview Card. A
+  fixed 44px avatar rail and one content column hold the author row, the post copy and the card. A
+  post can contain copy, a repository, or both; text-only posts are supported.
 - The entire Preview Card is a link: cover, title, description, source, and card whitespace all open
   the repository. The title has explicit link styling and an external-link icon. The card uses a
   1.91:1 cover, a 15–16px title, a two-line description and a `github.com / owner / repo` source.
 - Covers use the repository social preview image first, then a meaningful README image, then a
   generated local cover built from the title and topics. Image failures fall through the same chain;
   cards never show a gray placeholder.
-- Repository Activity sits directly below the card: a meaningful latest-commit message plus
-  file/type scale, with no repeated timestamp and no repository path. Merge, chore, auto-update and
-  technical commit messages are suppressed; no fake activity is generated.
+- Post time belongs to the author row. Repository Activity sits below the card and carries its own
+  repository-update timestamp, a meaningful latest-commit message and file/type scale. Post and
+  repository times are deliberately separate; merge, chore, auto-update and technical commit
+  messages are suppressed, so no fake activity is generated.
 - Topics are plain inline links, not pills. The six-action bar follows Bluesky exactly: Discuss,
   Repost, Like, Bookmark, Share, More. Discussion counts come from real discussion data; Like and
   Repost counts are simulated platform engagement stored separately from GitHub Stars. Free / paid /
@@ -107,17 +108,19 @@ use the full width.
 - Repost, Like and Bookmark persist per user and toggle without double-counting. Repost is an
   in-product state, not a copy-link action. More contains Open repository, Copy link, View publisher,
   reading-list controls and clearly labelled `Soon` entries for hide/mute/report.
-- **Following** uses the same feed item component, fed by the publishers you follow and sorted by
-  update time, with a one-line context note. It is deliberately separate from the subscription
-  library. Its rail suggests publishers and repositories instead of repeating the Discover charts.
+- **Following** shows Posts by the people you follow, including their Reposts, sorted by post time.
+  A Repost displays the original author, original copy and original card with a `Reposted by` line.
+  It remains separate from the subscription library.
+- **New post** in the left sidebar (and the mobile bottom bar) opens a composer. Paste a GitHub URL,
+  an app `/r/slug` link or choose a repository; add optional recommendation copy; preview the final
+  post; publish. Repository and copy are both optional individually, but one is required.
 - On laptops the sidebar collapses to an icon rail; on mobile it becomes a bottom navigation with
   a More sheet, and the context rail is hidden.
 - Creator Studio uses the same centered shell with a sticky 216px sidebar.
 - Publisher profiles drop the decorative banner and start directly with the identity block.
-- A post shows only what exists: de-duplicated author identity, Repository Preview Card, optional
-  activity, up to two topics, quiet access status and the six-action Bluesky bar. Stars are never
-  presented as subscribers. See `screenshots/feed-actions-after-discover.png` for the current desktop
-  timeline.
+- A post shows only what exists: de-duplicated author identity, optional user copy, optional
+  Repository Preview Card, optional activity, up to two topics, quiet access status and the
+  six-action Bluesky bar. Stars are never presented as subscribers.
 - Topic selection filters the stream; the rail stays lightweight with text lists only.
 
 ### Discussions
@@ -199,8 +202,9 @@ content and diffs after the boundary are locked. Historical access always uses e
 `src/mock/realCatalog.json` is generated from the real repositories: 39 repositories, 38 real
 maintainers plus the demo reader account, branches, five real commits per repository, access
 policies and file trees (the tree is capped at 220 entries per repository; READMEs are mirrored in
-full up to 160 KB). `realDatabase.ts` adds the demo account, seeded discussions, reading list and
-follow graph.
+full up to 160 KB). `realDatabase.ts` adds the demo account, seeded Posts, Post interactions,
+discussions, reading list and follow graph. Posts and Repositories are independent entities; multiple
+Posts can point at the same Repository, and Reposts reference an original Post.
 
 All catalogued repositories are free. There are no synthetic paid repositories, plans,
 subscriptions, orders or notifications in this dataset. Creator Studio therefore has no repositories
@@ -208,17 +212,19 @@ for the demo reader; switch to a real maintainer account in Settings to inspect 
 
 ## Demo flows worth trying
 
-1. **Browse the catalogue** — Discover lists all 39 real repositories; open a repository from the
-   feed, then switch README / Files / Commits / Discussions / About.
+1. **Browse the feed** — Discover is a chronological stream of user Posts, including text-only posts.
+   Open a repository from its Preview Card, then switch README / Files / Commits / Discussions / About.
 2. **Read real content** — the README, file tree and commit history come from the mirror. Click a
    non-README text file to load its real body from the repository mirror; images open in place.
 3. **Discuss** — open Discussions, filter by status/type, create a discussion, add a comment with
    preview, react, and close/reopen your own discussion.
-4. **Follow maintainers** — follow a real publisher from the context rail; Following is fed by those
-   publishers, not by subscriptions.
+4. **Follow maintainers** — follow a real publisher from the context rail; Following is fed by their
+   Posts and Reposts, not by subscriptions.
 5. **Share a public page** — repository and publisher pages open in a new tab, hide the reader
    sidebar and offer a share action.
-6. **Inspect the catalogue mirror** — `python3 scripts/import_real_catalog.py` regenerates
+6. **Publish a post** — choose New post, paste a repository URL or pick from the datalist, add optional
+   recommendation copy, preview and publish. Text-only posts are allowed.
+7. **Inspect the catalogue mirror** — `python3 scripts/import_real_catalog.py` regenerates
    `realCatalog.json` and local covers/avatars from the partial clones.
 
 ## Structure

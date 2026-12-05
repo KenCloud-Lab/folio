@@ -14,6 +14,7 @@ export function FollowingPage() {
     db,
     currentUser,
     userById,
+    repositoryById,
     followingPublisherIds,
     toggleFollowPublisher,
   } = useAppStore()
@@ -34,14 +35,18 @@ export function FollowingPage() {
   }, [publicRepos])
   const feed = useMemo(
     () =>
-      publicRepos
-        .filter(
-          (repository) =>
-            followedIds.has(repository.publisherId) &&
-            (!topic || repository.topics.includes(topic)),
-        )
-        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
-    [publicRepos, followingPublisherIds, topic],
+      db.posts
+        .filter((post) => followedIds.has(post.authorId))
+        .filter((post) => {
+          if (!topic) return true
+          const original = post.repostOfId
+            ? db.posts.find((item) => item.id === post.repostOfId)
+            : post
+          const repository = original?.repositoryId ? repositoryById(original.repositoryId) : undefined
+          return Boolean(repository?.topics.includes(topic))
+        })
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    [db.posts, followingPublisherIds, topic, repositoryById],
   )
 
   const suggestedPublishers = db.users
@@ -77,8 +82,8 @@ export function FollowingPage() {
 
         {feed.length ? (
           <div className="bfeed-list">
-            {feed.map((repository) => (
-              <FeedItem key={repository.id} repository={repository} />
+            {feed.map((post) => (
+              <FeedItem key={post.id} post={post} />
             ))}
           </div>
         ) : followingPublishers.length && topic ? (

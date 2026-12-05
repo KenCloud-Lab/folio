@@ -24,6 +24,7 @@ import {
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { Avatar, Badge, IconButton, useToast } from './ui'
+import { ComposePostDialog } from './ComposePostDialog'
 
 function StudioLogo() {
   const { t } = useI18n()
@@ -49,7 +50,7 @@ const secondaryNav = [
   { to: '/settings', labelKey: 'nav.settings', icon: Gear },
 ]
 
-function ReaderSidebar() {
+function ReaderSidebar({ onCompose }: { onCompose: () => void }) {
   const { db, currentUser, setLocale, setTheme } = useAppStore()
   const { t, locale } = useI18n()
   const { toast } = useToast()
@@ -115,10 +116,16 @@ function ReaderSidebar() {
         })}
       </nav>
 
-      <button type="button" className="reader-new" onClick={startPublishing} title={t('sidebar.newRepository')}>
-        <Plus size={15} />
-        <span className="reader-nav__label">{t('sidebar.newRepository')}</span>
-      </button>
+      <div className="reader-sidebar__create">
+        <button type="button" className="reader-new reader-new--compose" onClick={onCompose} title={t('sidebar.newPost')}>
+          <PenNib size={15} />
+          <span className="reader-nav__label">{t('sidebar.newPost')}</span>
+        </button>
+        <button type="button" className="reader-new" onClick={startPublishing} title={t('sidebar.newRepository')}>
+          <Plus size={15} />
+          <span className="reader-nav__label">{t('sidebar.newRepository')}</span>
+        </button>
+      </div>
 
       <div className="reader-sidebar__fallback">
         <button type="button" onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')} title={t('settings.language')} aria-label={t('settings.language')}>
@@ -132,7 +139,7 @@ function ReaderSidebar() {
   )
 }
 
-function ReaderBottomNav({ onMore }: { onMore: () => void }) {
+function ReaderBottomNav({ onMore, onCompose }: { onMore: () => void; onCompose: () => void }) {
   const { t } = useI18n()
   return (
     <nav className="reader-bottom-nav" aria-label={t('nav.readerSpace')}>
@@ -150,6 +157,10 @@ function ReaderBottomNav({ onMore }: { onMore: () => void }) {
           </NavLink>
         )
       })}
+      <button type="button" className="reader-bottom-nav__item reader-bottom-nav__compose" onClick={onCompose} aria-label={t('nav.post')}>
+        <PenNib size={20} />
+        <span>{t('nav.post')}</span>
+      </button>
       <button type="button" className="reader-bottom-nav__item" onClick={onMore} aria-label={t('nav.more')}>
         <DotsThree size={22} weight="bold" />
         <span>{t('nav.more')}</span>
@@ -203,6 +214,7 @@ export function ReaderLayout() {
   const isPublicPage = /^\/(r|publishers)\//.test(location.pathname)
   const isRepositoryPage = /^\/r\//.test(location.pathname)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [composeOpen, setComposeOpen] = useState(false)
   useEffect(() => {
     setMoreOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -214,13 +226,14 @@ export function ReaderLayout() {
 
   return (
     <div className={`reader-shell ${isPublicPage ? 'reader-shell--public' : ''}`}>
-      {isPublicPage ? null : <ReaderSidebar />}
+      {isPublicPage ? null : <ReaderSidebar onCompose={() => setComposeOpen(true)} />}
       <div className="reader-main">
         <main className={`page page--reader ${isRepositoryPage ? 'page--repo' : ''}`}>
           <Outlet />
         </main>
       </div>
-      <ReaderBottomNav onMore={() => setMoreOpen(true)} />
+      <ReaderBottomNav onMore={() => setMoreOpen(true)} onCompose={() => setComposeOpen(true)} />
+      <ComposePostDialog open={composeOpen} onClose={() => setComposeOpen(false)} />
       <ReaderMoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
     </div>
   )

@@ -6,12 +6,13 @@ import 'katex/dist/katex.min.css'
 import './styles.css'
 import './design-v3.css'
 import './feed-bluesky.css'
+import './compose.css'
 import App from './App'
 
 
 // Apply the saved theme before React mounts to avoid a flash of the wrong palette.
 try {
-  const raw = window.localStorage.getItem('folio.mock-database.v5')
+  const raw = window.localStorage.getItem('folio.mock-database.v6')
   const saved = raw ? JSON.parse(raw) : null
   const theme = saved?.preferences?.theme ?? window.localStorage.getItem('folio.theme') ?? 'system'
   const locale = saved?.preferences?.locale ?? window.localStorage.getItem('folio.locale') ?? 'en'

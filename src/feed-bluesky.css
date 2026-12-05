@@ -377,3 +377,34 @@
   .bfeed-post__status { margin-left: 0; }
   .bfeed-post__taxonomy { gap: 6px; }
 }
+
+/* Optional user-authored post copy above the repository card. */
+.bfeed-post__post-text {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bfeed-post__post-text a { color: var(--color-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.bfeed-post__post-text a:hover { color: var(--color-accent-hover); }
+.bfeed-post__repost-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+}
+.bfeed-post__repost-line a { color: var(--color-text-secondary); font-weight: 550; }
+.bfeed-post__repost-line a:hover { color: var(--color-accent); }
+.bfeed-post__activity-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.bfeed-post__actions--text-only { padding-right: 4px; }

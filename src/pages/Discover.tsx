@@ -20,6 +20,7 @@ export function DiscoverPage() {
     db,
     currentUser,
     userById,
+    repositoryById,
     followingPublisherIds,
     toggleFollowPublisher,
   } = useAppStore()
@@ -38,9 +39,15 @@ export function DiscoverPage() {
   }, [publicRepos])
 
   const feed = useMemo(() => {
-    const list = publicRepos.filter((repository) => !topic || repository.topics.includes(topic))
-    return [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.stats.readers - a.stats.readers)
-  }, [publicRepos, topic])
+    return db.posts
+      .filter((post) => !post.repostOfId)
+      .filter((post) => {
+        if (!topic) return true
+        const repository = post.repositoryId ? repositoryById(post.repositoryId) : undefined
+        return Boolean(repository?.topics.includes(topic))
+      })
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+  }, [db.posts, topic, repositoryById])
 
   const publishers = db.users.filter((user) => user.role !== 'reader' && user.id !== currentUser.id)
   const popularPublishers = publishers
@@ -75,8 +82,8 @@ export function DiscoverPage() {
 
         {feed.length ? (
           <div className="bfeed-list">
-            {feed.map((repository) => (
-              <FeedItem key={repository.id} repository={repository} onTopicSelect={setTopic} />
+            {feed.map((post) => (
+              <FeedItem key={post.id} post={post} onTopicSelect={setTopic} />
             ))}
           </div>
         ) : (

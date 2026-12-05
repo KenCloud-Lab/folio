@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from 'react-router-dom'
 import {
   Bookmark,
+  Clock,
   Copy,
   Ellipsis,
   ExternalLink,
@@ -16,7 +17,7 @@ import {
   EyeOff,
   VolumeX,
 } from 'lucide-react'
-import type { Repository, User as Publisher } from '../mock/types'
+import type { Post, Repository, User as Publisher } from '../mock/types'
 import { useAppStore } from '../store/AppStore'
 import { useI18n } from '../i18n'
 import { useSubscribeModal } from './SubscribeDialog'
@@ -55,6 +56,33 @@ function AuthorMeta({
         </>
       ) : null}
     </div>
+  )
+}
+
+/** Linkify user-authored text without interpreting it as HTML. */
+function RichPostContent({ content }: { content: string }) {
+  const { db } = useAppStore()
+  if (!content.trim()) return null
+  const tokens = content.split(/(https?:\/\/[^\s]+|@[A-Za-z0-9_]+|#[\p{L}\p{N}_]+)/gu)
+  return (
+    <p className="bfeed-post__post-text">
+      {tokens.map((token, index) => {
+        if (/^https?:\/\//.test(token)) {
+          return <a key={index} href={token} target="_blank" rel="noreferrer">{token}</a>
+        }
+        if (/^@/.test(token)) {
+          const username = token.slice(1)
+          const mentioned = db.users.find((user) => user.username.toLowerCase() === username.toLowerCase())
+          return mentioned
+            ? <Link key={index} to={`/publishers/${mentioned.username}`}>{token}</Link>
+            : <span key={index}>{token}</span>
+        }
+        if (/^#/.test(token)) {
+          return <Link key={index} to={`/search?q=${encodeURIComponent(token.slice(1))}`}>{token}</Link>
+        }
+        return <span key={index}>{token}</span>
+      })}
+    </p>
   )
 }
 
@@ -137,18 +165,25 @@ function RepositoryPreviewCard({
   )
 }
 
-function RepositoryActivity({ activity, href }: { activity: Activity; href: string }) {
-  const { t } = useI18n()
+function RepositoryActivity({ activity }: { activity: Activity }) {
+  const { t, formatRelative, formatDate } = useI18n()
   const hasScale = activity.kind || activity.filesChanged > 0 || activity.additions > 0 || activity.deletions > 0
-  if (!activity.message && !hasScale) return null
+  if (!activity.date) return null
 
   return (
     <section className="bfeed-post__activity" aria-label={t('feed.activity.title')}>
+      <div
+        className="bfeed-post__activity-time"
+        title={formatDate(activity.date, { dateStyle: 'medium', timeStyle: 'short' })}
+      >
+        <Clock size={12} />
+        {t('reader.updatedShort', { date: formatRelative(activity.date) })}
+      </div>
       {activity.message ? (
-        <Link to={href} className="bfeed-post__commit" title={activity.message}>
+        <div className="bfeed-post__commit">
           <GitCommit size={14} />
           <span>{activity.message}</span>
-        </Link>
+        </div>
       ) : null}
       {hasScale ? (
         <div className="bfeed-post__activity-meta">
@@ -168,6 +203,7 @@ function RepositoryActivity({ activity, href }: { activity: Activity; href: stri
 }
 
 function PostActions({
+  hasRepository,
   discussionCount,
   discussionHref,
   reposted,
@@ -181,6 +217,7 @@ function PostActions({
   onShare,
   more,
 }: {
+  hasRepository: boolean
   discussionCount: number
   discussionHref: string
   reposted: boolean
@@ -198,17 +235,19 @@ function PostActions({
   const withCount = (label: string, count: number) => count > 0 ? `${label} · ${formatNumber(count)}` : label
 
   return (
-    <div className="bfeed-post__actions">
-      <Link
-        to={discussionHref}
-        className="bfeed-post__action"
-        aria-label={withCount(t('feed.discuss'), discussionCount)}
-        title={withCount(t('feed.discuss'), discussionCount)}
-        data-tooltip={withCount(t('feed.discuss'), discussionCount)}
-      >
-        <MessageCircle size={20} strokeWidth={1.8} />
-        {discussionCount > 0 ? <span>{formatCompactCount(discussionCount)}</span> : null}
-      </Link>
+    <div className={`bfeed-post__actions ${hasRepository ? '' : 'bfeed-post__actions--text-only'}`}>
+      {hasRepository ? (
+        <Link
+          to={discussionHref}
+          className="bfeed-post__action"
+          aria-label={withCount(t('feed.discuss'), discussionCount)}
+          title={withCount(t('feed.discuss'), discussionCount)}
+          data-tooltip={withCount(t('feed.discuss'), discussionCount)}
+        >
+          <MessageCircle size={20} strokeWidth={1.8} />
+          {discussionCount > 0 ? <span>{formatCompactCount(discussionCount)}</span> : null}
+        </Link>
+      ) : null}
 
       <button
         type="button"
@@ -236,17 +275,19 @@ function PostActions({
         {likeCount > 0 ? <span>{formatCompactCount(likeCount)}</span> : null}
       </button>
 
-      <button
-        type="button"
-        className={`bfeed-post__action ${saved ? 'bfeed-post__action--saved' : ''}`}
-        onClick={onSave}
-        aria-label={saved ? t('reader.removeFromList') : t('reader.saveToList')}
-        title={t('common.save')}
-        data-tooltip={t('common.save')}
-        aria-pressed={saved}
-      >
-        <Bookmark size={20} strokeWidth={1.8} fill={saved ? 'currentColor' : 'none'} />
-      </button>
+      {hasRepository ? (
+        <button
+          type="button"
+          className={`bfeed-post__action ${saved ? 'bfeed-post__action--saved' : ''}`}
+          onClick={onSave}
+          aria-label={saved ? t('reader.removeFromList') : t('reader.saveToList')}
+          title={t('common.save')}
+          data-tooltip={t('common.save')}
+          aria-pressed={saved}
+        >
+          <Bookmark size={20} strokeWidth={1.8} fill={saved ? 'currentColor' : 'none'} />
+        </button>
+      ) : null}
 
       <button
         type="button"
@@ -265,59 +306,80 @@ function PostActions({
 }
 
 export function FeedItem({
-  repository,
+  post,
   onTopicSelect,
 }: {
-  repository: Repository
+  post: Post
   onTopicSelect?: (topic: string) => void
 }) {
-  const { db, currentUser, userById, subscriptionsForCurrentUser, toggleReadingList, togglePostLike, togglePostRepost, plansForRepository } = useAppStore()
+  const {
+    db,
+    currentUser,
+    userById,
+    repositoryById,
+    subscriptionsForCurrentUser,
+    toggleReadingList,
+    togglePostLike,
+    togglePostRepost,
+    plansForRepository,
+  } = useAppStore()
   const { t, formatRelative, formatDate, formatCurrency } = useI18n()
   const { openSubscribe } = useSubscribeModal()
   const { toast } = useToast()
 
-  const publisher = userById(repository.publisherId)
-  const entitled = getEntitledSubscription(subscriptionsForCurrentUser(), currentUser.id, repository.id)
-  const isOwner = repository.publisherId === currentUser.id
-  const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
-  const displayTitle = repository.displayTitle || repository.name
-  const activity = getRepositoryActivity(repository, db.commits)
-  const fallbackPreview = repository.description ? '' : extractReadmePreview(repository.readme)
-  const cardDescription = repository.description || fallbackPreview
-  const updatedDate = activity.date ?? repository.updatedAt
-  const readmeImage = extractMeaningfulImage(repository.readme)
-  const coverCandidates = [repository.coverImage, readmeImage?.src].filter(
-    (source, index, list): source is string => Boolean(source) && list.indexOf(source) === index,
-  )
+  const originalPost = post.repostOfId ? db.posts.find((item) => item.id === post.repostOfId) ?? post : post
+  const reposter = post.repostOfId ? userById(post.authorId) : undefined
+  const publisher = userById(originalPost.authorId)
+  const repository = originalPost.repositoryId ? repositoryById(originalPost.repositoryId) : undefined
+  const entitled = repository ? getEntitledSubscription(subscriptionsForCurrentUser(), currentUser.id, repository.id) : undefined
+  const isOwner = repository ? repository.publisherId === currentUser.id : false
+  const inReadingList = repository
+    ? db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
+    : false
+  const displayTitle = repository?.displayTitle || repository?.name || ''
+  const activity = repository ? getRepositoryActivity(repository, db.commits) : null
+  const fallbackPreview = repository?.description ? '' : repository ? extractReadmePreview(repository.readme) : ''
+  const cardDescription = repository?.description || fallbackPreview
+  const readmeImage = repository ? extractMeaningfulImage(repository.readme) : null
+  const coverCandidates = repository
+    ? [repository.coverImage, readmeImage?.src].filter(
+        (source, index, list): source is string => Boolean(source) && list.indexOf(source) === index,
+      )
+    : []
   const [coverIndex, setCoverIndex] = useState(0)
   const [moreOpen, setMoreOpen] = useState(false)
   const moreWrapRef = useRef<HTMLDivElement>(null)
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   const coverSrc = coverCandidates[coverIndex] ?? null
-  const topics = repository.topics.slice(0, 2)
-  const discussionCount = db.discussions.filter((discussion) => discussion.repositoryId === repository.id).length
-  const postInteraction = db.postInteractions.find((interaction) => interaction.repositoryId === repository.id)
+  const topics = repository?.topics.slice(0, 2) ?? []
+  const discussionCount = repository
+    ? db.discussions.filter((discussion) => discussion.repositoryId === repository.id).length
+    : 0
+  const postInteraction = db.postInteractions.find((interaction) => interaction.postId === originalPost.id)
   const liked = postInteraction?.likedUserIds.includes(currentUser.id) ?? false
   const reposted = postInteraction?.repostedUserIds.includes(currentUser.id) ?? false
   const likeCount = postInteraction?.likeCount ?? 0
   const repostCount = postInteraction?.repostCount ?? 0
-  const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
-    ?? plansForRepository(repository.id).find((item) => item.isActive)
+  const plan = repository
+    ? plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
+      ?? plansForRepository(repository.id).find((item) => item.isActive)
+    : undefined
   const price = plan ? `${formatCurrency(plan.price, plan.currency)} ${plan.billingCycle === 'monthly' ? t('common.perMonth') : t('common.perYear')}` : ''
-  const repositoryHref = `/r/${repository.slug}`
-  const discussionHref = `/r/${repository.slug}?tab=discussions`
-  const fullTime = formatDate(updatedDate, { dateStyle: 'medium', timeStyle: 'short' })
+  const repositoryHref = repository ? `/r/${repository.slug}` : ''
+  const discussionHref = repository ? `/r/${repository.slug}?tab=discussions` : ''
+  const postTime = formatRelative(originalPost.createdAt)
+  const fullPostTime = formatDate(originalPost.createdAt, { dateStyle: 'medium', timeStyle: 'short' })
+  const repostTime = formatRelative(post.createdAt)
+  const shareUrl = repository ? `${window.location.origin}${repositoryHref}` : window.location.origin
 
   const sameIdentity = Boolean(
     publisher?.name && publisher?.username &&
     publisher.name.toLowerCase().replace(/\s+/g, '') === publisher.username.toLowerCase().replace(/\s+/g, ''),
   )
 
-  const repositoryUrl = `${window.location.origin}${repositoryHref}`
-
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(repositoryUrl)
+      await navigator.clipboard.writeText(shareUrl)
       toast(t('toast.linkCopied'), 'success')
     } catch {
       toast(t('toast.copyFailed'), 'error')
@@ -325,27 +387,30 @@ export function FeedItem({
   }
 
   const toggleSaved = () => {
+    if (!repository) return
     toggleReadingList(repository.id)
     toast(inReadingList ? t('toast.readingRemoved') : t('toast.readingAdded'), 'success')
   }
 
   const toggleLike = () => {
-    togglePostLike(repository.id)
+    togglePostLike(originalPost.id)
     toast(liked ? t('toast.unliked') : t('toast.liked'), 'success')
   }
 
   const toggleRepost = () => {
-    togglePostRepost(repository.id)
+    togglePostRepost(originalPost.id)
     toast(reposted ? t('toast.repostRemoved') : t('toast.reposted'), 'success')
   }
 
-  const statusLabel = isOwner
-    ? t('common.owner')
-    : entitled
-      ? t('common.subscribed')
-      : repository.accessModel === 'paid'
-        ? `${t('common.paid')}${price ? ` · ${price}` : ''}`
-        : t('common.free')
+  const statusLabel = !repository
+    ? ''
+    : isOwner
+      ? t('common.owner')
+      : entitled
+        ? t('common.subscribed')
+        : repository.accessModel === 'paid'
+          ? `${t('common.paid')}${price ? ` · ${price}` : ''}`
+          : t('common.free')
 
   useEffect(() => {
     if (!moreOpen) return
@@ -389,24 +454,30 @@ export function FeedItem({
       </button>
       {moreOpen ? (
         <div className="bfeed-post__more-panel" role="menu" aria-label={t('feed.more')}>
-          <Link to={repositoryHref} role="menuitem" onClick={closeMore}>
-            <ExternalLink size={16} />{t('feed.openRepository')}
-          </Link>
+          {repository ? (
+            <Link to={repositoryHref} role="menuitem" onClick={closeMore}>
+              <ExternalLink size={16} />{t('feed.openRepository')}
+            </Link>
+          ) : null}
           <button type="button" role="menuitem" onClick={() => { copyLink(); closeMore() }}>
             <Copy size={16} />{t('common.copyLink')}
           </button>
           <Link to={`/publishers/${publisher?.username}`} role="menuitem" onClick={closeMore}>
             <User size={16} />{t('common.viewPublisher')}
           </Link>
-          <div className="bfeed-post__menu-separator" role="separator" />
-          <button type="button" role="menuitem" onClick={() => { toggleSaved(); closeMore() }}>
-            <Bookmark size={16} fill={inReadingList ? 'currentColor' : 'none'} />
-            {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
-          </button>
-          {repository.accessModel === 'paid' && !entitled && !isOwner ? (
-            <button type="button" role="menuitem" onClick={() => { closeMore(); openSubscribe(repository.id) }}>
-              <Lock size={16} />{t('common.subscribe')}
-            </button>
+          {repository ? (
+            <>
+              <div className="bfeed-post__menu-separator" role="separator" />
+              <button type="button" role="menuitem" onClick={() => { toggleSaved(); closeMore() }}>
+                <Bookmark size={16} fill={inReadingList ? 'currentColor' : 'none'} />
+                {inReadingList ? t('reader.removeFromList') : t('reader.saveToList')}
+              </button>
+              {repository.accessModel === 'paid' && !entitled && !isOwner ? (
+                <button type="button" role="menuitem" onClick={() => { closeMore(); openSubscribe(repository.id) }}>
+                  <Lock size={16} />{t('common.subscribe')}
+                </button>
+              ) : null}
+            </>
           ) : null}
           <div className="bfeed-post__menu-separator" role="separator" />
           <button type="button" role="menuitem" disabled aria-disabled="true">
@@ -428,46 +499,63 @@ export function FeedItem({
       <PostAvatar publisher={publisher} />
 
       <div className="bfeed-post__content">
+        {reposter ? (
+          <div className="bfeed-post__repost-line">
+            <Repeat2 size={14} />
+            <Link to={`/publishers/${reposter.username}`}>{reposter.name}</Link>
+            <span>{t('feed.reposted')}</span>
+            <span className="bfeed-post__dot">·</span>
+            <span>{repostTime}</span>
+          </div>
+        ) : null}
+
         <AuthorMeta
           publisher={publisher}
           sameIdentity={sameIdentity}
-          time={formatRelative(updatedDate)}
-          fullTime={fullTime}
+          time={postTime}
+          fullTime={fullPostTime}
         />
 
-        <RepositoryPreviewCard
-          repository={repository}
-          title={displayTitle}
-          description={cardDescription}
-          coverSrc={coverSrc}
-          onCoverError={() => setCoverIndex((index) => index + 1)}
-        />
+        <RichPostContent content={originalPost.content} />
 
-        <RepositoryActivity activity={activity} href={repositoryHref} />
+        {repository ? (
+          <RepositoryPreviewCard
+            repository={repository}
+            title={displayTitle}
+            description={cardDescription}
+            coverSrc={coverSrc}
+            onCoverError={() => setCoverIndex((index) => index + 1)}
+          />
+        ) : null}
 
-        <div className="bfeed-post__taxonomy">
-          {topics.length ? (
-            <div className="bfeed-post__topics">
-              {topics.map((topic) => (
-                onTopicSelect ? (
-                  <button key={topic} type="button" className="bfeed-post__topic" onClick={() => onTopicSelect(topic)}>
-                    <span>#</span>{topic}
-                  </button>
-                ) : (
-                  <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="bfeed-post__topic">
-                    <span>#</span>{topic}
-                  </Link>
-                )
-              ))}
-            </div>
-          ) : <span />}
-          <span className={`bfeed-post__status bfeed-post__status--${isOwner ? 'owner' : entitled ? 'subscribed' : repository.accessModel}`}>
-            {repository.accessModel === 'paid' && !entitled && !isOwner ? <Lock size={10} /> : null}
-            {statusLabel}
-          </span>
-        </div>
+        {repository && activity ? <RepositoryActivity activity={activity} /> : null}
+
+        {repository ? (
+          <div className="bfeed-post__taxonomy">
+            {topics.length ? (
+              <div className="bfeed-post__topics">
+                {topics.map((topic) => (
+                  onTopicSelect ? (
+                    <button key={topic} type="button" className="bfeed-post__topic" onClick={() => onTopicSelect(topic)}>
+                      <span>#</span>{topic}
+                    </button>
+                  ) : (
+                    <Link key={topic} to={`/search?q=${encodeURIComponent(topic)}`} className="bfeed-post__topic">
+                      <span>#</span>{topic}
+                    </Link>
+                  )
+                ))}
+              </div>
+            ) : <span />}
+            <span className={`bfeed-post__status bfeed-post__status--${isOwner ? 'owner' : entitled ? 'subscribed' : repository.accessModel}`}>
+              {repository.accessModel === 'paid' && !entitled && !isOwner ? <Lock size={10} /> : null}
+              {statusLabel}
+            </span>
+          </div>
+        ) : null}
 
         <PostActions
+          hasRepository={Boolean(repository)}
           discussionCount={discussionCount}
           discussionHref={discussionHref}
           reposted={reposted}

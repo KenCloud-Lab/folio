@@ -13,7 +13,8 @@ import type {
   PublisherStats,
   ReadingListItem,
   Repository,
-  RepositoryPostInteraction,
+  Post,
+  PostInteraction,
   RepositoryFile,
   Subscription,
   User,
@@ -307,24 +308,99 @@ const discussions: Discussion[] = [
   ),
 ]
 
-// Simulated platform engagement for the feed. These are intentionally not
-// derived from GitHub stars, forks or watchers; each repository gets a stable
-// mock baseline and the current reader starts with a few active states.
 const hashString = (value: string): number =>
   Array.from(value).reduce((hash, character) => ((hash << 5) - hash + character.charCodeAt(0)) | 0, 0)
 
-const postInteractions: RepositoryPostInteraction[] = repositories.map((repository, index) => {
-  const hash = Math.abs(hashString(repository.slug))
-  const likedByCurrentUser = index % 7 === 0
-  const repostedByCurrentUser = index % 11 === 0
+const hoursAgo = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString()
+
+const POST_CONTENTS: Record<string, string> = {
+  'free-programming-books': 'A living index that keeps getting better. I use the subject lists whenever I need a reading path, not just a single book.\n\n#Learning',
+  'system-design-primer': 'The diagrams are the fastest way I have found to make system-design trade-offs click. Start with the scaling chapter.',
+  'build-your-own-x': 'The fastest way to demystify a tool is to rebuild a tiny version of it.',
+  HowToCook: 'Still my favorite example of turning everyday knowledge into a maintainable repository. The step-by-step style is the point.',
+  'awesome-chatgpt-prompts': 'I keep coming back to this when I need a prompt pattern, not just another list of ideas. #AI',
+  tldr: 'The man-page replacement I actually remember to use.',
+  'dan-koe-notes-zh': '收藏很久的中文笔记库，适合慢慢读。建议先看目录，再挑自己关心的主题。',
+  'developer-roadmap': 'A useful map for conversations about what to learn next. I disagree with parts of the order, but the map itself is valuable.',
+  'chinese-poetry': 'A remarkable data collection. I use it for exploring classical poetry, not for a quick read.',
+  '996.ICU': 'A historical record that is still worth understanding.',
+  'papers-we-love': 'The reading-group format makes this more than a paper list. Go to the discussions.',
+  'awesome-design-md': 'Design-system notes in a form I can actually reuse with an AI coding assistant. #Design',
+  'what-to-eat': '周末试了里面的一个菜谱，步骤比大多数美食博客更清楚。',
+}
+
+const basePosts: Post[] = repositories.map((repository, index) => ({
+  id: `p-${repository.id}`,
+  authorId: repository.publisherId,
+  content: POST_CONTENTS[repository.slug] ?? '',
+  createdAt: daysAgo(2 + (index % 28), 8 + (index % 9)),
+  repositoryId: repository.id,
+  repostOfId: null,
+}))
+
+const systemDesignRepository = repo('system-design-primer')
+const currentSystemPost: Post = {
+  id: 'p-u0-system-1',
+  authorId: CURRENT_USER_ID,
+  content: 'Re-reading this for an interview loop. The consistency chapter is the one I keep coming back to — @jwasham’s study plan pairs well with it.\n\nhttps://github.com/donnemartin/system-design-primer\n#SystemDesign',
+  createdAt: hoursAgo(2),
+  repositoryId: systemDesignRepository.id,
+  repostOfId: null,
+}
+const currentSystemPostTwo: Post = {
+  id: 'p-u0-system-2',
+  authorId: CURRENT_USER_ID,
+  content: 'If you only read one section, start with scaling. The diagrams make the trade-offs much easier to discuss in an interview.',
+  createdAt: hoursAgo(5),
+  repositoryId: systemDesignRepository.id,
+  repostOfId: null,
+}
+const javaGuideRecommendation: Post = {
+  id: 'p-javaguide-system-1',
+  authorId: ownerId('JavaGuide'),
+  content: 'The distributed-systems trade-off tables are a good complement to the Java backend notes.',
+  createdAt: hoursAgo(26),
+  repositoryId: systemDesignRepository.id,
+  repostOfId: null,
+}
+const currentTextPost: Post = {
+  id: 'p-u0-text-1',
+  authorId: CURRENT_USER_ID,
+  content: 'Looking for a reading list on distributed systems that sits between a primer and a collection of papers. Any favorites?',
+  createdAt: hoursAgo(1),
+  repositoryId: null,
+  repostOfId: null,
+}
+const jwashamRepost: Post = {
+  id: 'p-repost-1',
+  authorId: ownerId('coding-interview-university'),
+  content: '',
+  createdAt: hoursAgo(3),
+  repositoryId: systemDesignRepository.id,
+  repostOfId: currentSystemPost.id,
+}
+
+const posts: Post[] = [...basePosts, currentSystemPost, currentSystemPostTwo, javaGuideRecommendation, currentTextPost, jwashamRepost]
+const originalPosts = posts.filter((post) => !post.repostOfId)
+
+// Simulated platform engagement for each original Post. These are intentionally
+// not derived from GitHub stars, forks or watchers.
+const postInteractions: PostInteraction[] = originalPosts.map((post, index) => {
+  const hash = Math.abs(hashString(post.id))
   return {
-    repositoryId: repository.id,
+    postId: post.id,
     likeCount: 90 + (hash % 4800),
     repostCount: 4 + ((hash >>> 3) % 900),
-    likedUserIds: likedByCurrentUser ? [CURRENT_USER_ID] : [],
-    repostedUserIds: repostedByCurrentUser ? [CURRENT_USER_ID] : [],
+    likedUserIds: index % 7 === 0 ? [CURRENT_USER_ID] : [],
+    repostedUserIds: index % 11 === 0 ? [CURRENT_USER_ID] : [],
   }
 })
+const repostedSeed = postInteractions.find((interaction) => interaction.postId === currentSystemPost.id)
+if (repostedSeed) {
+  const reposterId = ownerId('coding-interview-university')
+  repostedSeed.repostCount += 1
+  if (!repostedSeed.repostedUserIds.includes(reposterId)) repostedSeed.repostedUserIds.push(reposterId)
+}
 
 const readingList: ReadingListItem[] = ['free-programming-books', 'system-design-primer', 'dan-koe-notes-zh'].map((slug, index) => ({
   id: `rl-${index + 1}`,
@@ -346,7 +422,7 @@ const currentPublisherStat: PublisherStats = {
 }
 
 export const createMockDatabase = (): MockDatabase => ({
-  version: 5,
+  version: 6,
   currentUserId: CURRENT_USER_ID,
   users,
   publisherStats: [currentPublisherStat, ...publisherStats],
@@ -360,6 +436,7 @@ export const createMockDatabase = (): MockDatabase => ({
   orders: [] as Order[],
   notifications: [],
   readingList,
+  posts,
   postInteractions,
   discussions,
   followingPublisherIds,

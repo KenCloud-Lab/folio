@@ -85,18 +85,21 @@ use the full width.
   topics, publishers, repositories. Language/theme and the XINYUJI wordmark + tagline sit after a
   rule at the bottom, without a boxed background.
 - Discover topics filter the feed in place; Following shows the same topic links as search entries.
-- Feed items are Bluesky-style posts, not repository cards: a fixed 44px avatar rail and one content
-  column, with no card background, shadow or nested container. The author row carries the relative
-  update time once; title is 16px, description is 15px and clamps to four lines.
-- The description is the post body. A README preview is only used when the repository has no
-  description, so the feed never stacks duplicate introductions. Images appear only when the README
-  contains a meaningful content image, use their natural aspect ratio and open in a lightbox.
-- Repository Activity sits directly below the description: a meaningful latest-commit message plus
+- Feed items are Bluesky-style posts with an X/Twitter-style Repository Preview Card. A fixed 44px
+  avatar rail and one content column hold the author row and card; there is no separate repository
+  title or description above the card.
+- The entire Preview Card is a link: cover, title, description, source, and card whitespace all open
+  the repository. The title has explicit link styling and an external-link icon. The card uses a
+  1.91:1 cover, a 15–16px title, a two-line description and a `github.com / owner / repo` source.
+- Covers use the repository social preview image first, then a meaningful README image, then a
+  generated local cover built from the title and topics. Image failures fall through the same chain;
+  cards never show a gray placeholder.
+- Repository Activity sits directly below the card: a meaningful latest-commit message plus
   file/type scale, with no repeated timestamp and no repository path. Merge, chore, auto-update and
   technical commit messages are suppressed; no fake activity is generated.
 - Topics are plain inline links, not pills. The action bar uses Lucide icons for Discussion, Save,
-  Share and Read/Subscribe, with a real discussion count when one exists. Free/paid/subscribed is
-  kept as quiet secondary text.
+  Share and Read/Subscribe, with a real discussion count when one exists. Read includes a visible
+  label and an “Open repository” tooltip. Free/paid/subscribed is kept as quiet secondary text.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
   update time, with a one-line context note. It is deliberately separate from the subscription
   library. Its rail suggests publishers and repositories instead of repeating the Discover charts.
@@ -104,10 +107,9 @@ use the full width.
   a More sheet, and the context rail is hidden.
 - Creator Studio uses the same centered shell with a sticky 216px sidebar.
 - Publisher profiles drop the decorative banner and start directly with the identity block.
-- A post shows only what exists: de-duplicated author identity, human-readable title, description
-  (or README fallback), optional activity, optional media, up to two topics, quiet access status and
-  a four-icon action bar. Stars are never presented as subscribers. See
-  `screenshots/feed-after-discover.png` for the current desktop timeline.
+- A post shows only what exists: de-duplicated author identity, Repository Preview Card, optional
+  activity, up to two topics, quiet access status and a four-action bar. Stars are never presented as
+  subscribers. See `screenshots/feed-preview-after-discover.png` for the current desktop timeline.
 - Topic selection filters the stream; the rail stays lightweight with text lists only.
 
 ### Discussions

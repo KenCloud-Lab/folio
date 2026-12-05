@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Bookmark,
   BookOpen,
-  Check,
   Copy,
+  ExternalLink,
   GitCommit,
   Lock,
   MessageCircle,
@@ -12,7 +12,6 @@ import {
   Plus,
   Share2,
   User,
-  X,
 } from 'lucide-react'
 import type { Repository, User as Publisher } from '../mock/types'
 import { useAppStore } from '../store/AppStore'
@@ -59,11 +58,81 @@ function AuthorMeta({
   )
 }
 
-function PostContent({ title, body, href }: { title: string; body: string; href: string }) {
+/**
+ * A differentiated, theme-aware fallback cover. It is only rendered when no
+ * usable repository image exists or every image candidate fails to load.
+ */
+function GeneratedCover({ title, topics }: { title: string; topics: string[] }) {
+  const { t } = useI18n()
+  const seed = Array.from(title).reduce((total, character) => (total * 31 + character.charCodeAt(0)) >>> 0, 7)
+  const angle = 120 + (seed % 80)
+  const x = 20 + (seed % 60)
+  const y = 25 + ((seed >>> 3) % 50)
+  const monogram = title
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join('')
+    .toUpperCase() || '#'
+
   return (
-    <Link to={href} className="bfeed-post__body">
-      <h2 className="bfeed-post__title">{title}</h2>
-      {body ? <p className="bfeed-post__text">{body}</p> : null}
+    <div
+      className="bfeed-generated-cover"
+      style={{ '--cover-angle': `${angle}deg`, '--cover-x': `${x}%`, '--cover-y': `${y}%` } as CSSProperties}
+      role="img"
+      aria-label={title}
+    >
+      <span className="bfeed-generated-cover__eyebrow">{t('feed.repositoryLabel')}</span>
+      <span className="bfeed-generated-cover__monogram">{monogram}</span>
+      <span className="bfeed-generated-cover__title">{title}</span>
+      {topics.length ? <span className="bfeed-generated-cover__topics">{topics.slice(0, 2).map((topic) => `#${topic}`).join('  ')}</span> : null}
+    </div>
+  )
+}
+
+function RepositoryPreviewCard({
+  repository,
+  title,
+  description,
+  coverSrc,
+  onCoverError,
+}: {
+  repository: Repository
+  title: string
+  description: string
+  coverSrc: string | null
+  onCoverError: () => void
+}) {
+  const { t } = useI18n()
+  return (
+    <Link
+      to={`/r/${repository.slug}`}
+      className="bfeed-repo-card"
+      aria-label={t('feed.openRepositoryNamed', { name: title })}
+    >
+      <div className="bfeed-repo-card__cover">
+        {coverSrc ? (
+          <img
+            src={coverSrc}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={onCoverError}
+          />
+        ) : (
+          <GeneratedCover title={title} topics={repository.topics} />
+        )}
+      </div>
+      <div className="bfeed-repo-card__body">
+        <div className="bfeed-repo-card__title-row">
+          <span className="bfeed-repo-card__title">{title}</span>
+          <ExternalLink size={13} />
+        </div>
+        {description ? <p className="bfeed-repo-card__description">{description}</p> : null}
+        <span className="bfeed-repo-card__source">github.com / {repository.fullName}</span>
+      </div>
     </Link>
   )
 }
@@ -98,26 +167,6 @@ function RepositoryActivity({ activity, href }: { activity: Activity; href: stri
   )
 }
 
-function PostMedia({
-  src,
-  alt,
-  label,
-  onOpen,
-  onError,
-}: {
-  src: string
-  alt: string
-  label: string
-  onOpen: () => void
-  onError: () => void
-}) {
-  return (
-    <button type="button" className="bfeed-post__media" onClick={onOpen} aria-label={label}>
-      <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={onError} />
-    </button>
-  )
-}
-
 function PostActions({
   discussionCount,
   discussionHref,
@@ -140,7 +189,7 @@ function PostActions({
   const { t } = useI18n()
   return (
     <div className="bfeed-post__actions">
-      <Link to={discussionHref} className="bfeed-post__action" aria-label={t('discussions.tab')} title={t('discussions.tab')}>
+      <Link to={discussionHref} className="bfeed-post__action" aria-label={t('discussions.tab')} title={t('discussions.tab')} data-tooltip={t('discussions.tab')}>
         <MessageCircle size={16} />
         {discussionCount > 0 ? <span>{discussionCount}</span> : null}
       </Link>
@@ -150,16 +199,24 @@ function PostActions({
         onClick={onSave}
         aria-label={saved ? t('reader.removeFromList') : t('reader.saveToList')}
         title={saved ? t('reader.removeFromList') : t('reader.saveToList')}
+        data-tooltip={saved ? t('reader.removeFromList') : t('reader.saveToList')}
         aria-pressed={saved}
       >
         <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
       </button>
-      <button type="button" className="bfeed-post__action" onClick={onShare} aria-label={t('common.share')} title={t('common.share')}>
+      <button type="button" className="bfeed-post__action" onClick={onShare} aria-label={t('common.share')} title={t('common.share')} data-tooltip={t('common.share')}>
         <Share2 size={16} />
       </button>
       {canRead ? (
-        <Link to={readHref} className="bfeed-post__action bfeed-post__action--read" aria-label={t('common.read')} title={t('common.read')}>
+        <Link
+          to={readHref}
+          className="bfeed-post__action bfeed-post__action--read"
+          aria-label={t('feed.openRepository')}
+          title={t('feed.openRepository')}
+          data-tooltip={t('feed.openRepository')}
+        >
           <BookOpen size={16} />
+          <span>{t('common.read')}</span>
         </Link>
       ) : (
         <button
@@ -168,8 +225,10 @@ function PostActions({
           onClick={onSubscribe}
           aria-label={t('common.subscribe')}
           title={t('common.subscribe')}
+          data-tooltip={t('common.subscribe')}
         >
           <Plus size={16} />
+          <span>{t('common.subscribe')}</span>
         </button>
       )}
     </div>
@@ -195,14 +254,14 @@ export function FeedItem({
   const displayTitle = repository.displayTitle || repository.name
   const activity = getRepositoryActivity(repository, db.commits)
   const fallbackPreview = repository.description ? '' : extractReadmePreview(repository.readme)
-  // The description is the post body. The README preview is only a fallback
-  // when the repository has no description, so the feed never repeats itself.
-  const bodyText = repository.description || fallbackPreview
+  const cardDescription = repository.description || fallbackPreview
   const updatedDate = activity.date ?? repository.updatedAt
   const readmeImage = extractMeaningfulImage(repository.readme)
-  const [imageFailed, setImageFailed] = useState(false)
-  const [lightboxOpen, setLightboxOpen] = useState(false)
-  const image = readmeImage && !imageFailed ? readmeImage : null
+  const coverCandidates = [repository.coverImage, readmeImage?.src].filter(
+    (source, index, list): source is string => Boolean(source) && list.indexOf(source) === index,
+  )
+  const [coverIndex, setCoverIndex] = useState(0)
+  const coverSrc = coverCandidates[coverIndex] ?? null
   const topics = repository.topics.slice(0, 2)
   const discussionCount = db.discussions.filter((discussion) => discussion.repositoryId === repository.id).length
   const plan = plansForRepository(repository.id).find((item) => item.billingCycle === 'monthly' && item.isActive)
@@ -242,20 +301,6 @@ export function FeedItem({
         ? `${t('common.paid')}${price ? ` · ${price}` : ''}`
         : t('common.free')
 
-  useEffect(() => {
-    if (!lightboxOpen) return
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setLightboxOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [lightboxOpen])
-
   const moreMenu = (
     <details className="bfeed-post__more-menu">
       <summary aria-label={t('reader.more')} title={t('reader.more')}><MoreHorizontal size={18} /></summary>
@@ -287,19 +332,15 @@ export function FeedItem({
           more={moreMenu}
         />
 
-        <PostContent title={displayTitle} body={bodyText} href={repositoryHref} />
+        <RepositoryPreviewCard
+          repository={repository}
+          title={displayTitle}
+          description={cardDescription}
+          coverSrc={coverSrc}
+          onCoverError={() => setCoverIndex((index) => index + 1)}
+        />
 
         <RepositoryActivity activity={activity} href={repositoryHref} />
-
-        {image ? (
-          <PostMedia
-            src={image.src}
-            alt={image.alt}
-            label={t('feed.viewImage')}
-            onOpen={() => setLightboxOpen(true)}
-            onError={() => setImageFailed(true)}
-          />
-        ) : null}
 
         <div className="bfeed-post__taxonomy">
           {topics.length ? (
@@ -334,15 +375,6 @@ export function FeedItem({
           onSubscribe={() => openSubscribe(repository.id)}
         />
       </div>
-
-      {lightboxOpen && image ? (
-        <div className="bfeed-lightbox" role="dialog" aria-modal="true" aria-label={displayTitle} onClick={() => setLightboxOpen(false)}>
-          <button type="button" className="bfeed-lightbox__close" aria-label={t('common.close')} onClick={() => setLightboxOpen(false)}>
-            <X size={20} />
-          </button>
-          <img src={image.src} alt={image.alt} onClick={(event) => event.stopPropagation()} />
-        </div>
-      ) : null}
     </article>
   )
 }

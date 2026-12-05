@@ -210,6 +210,10 @@ const en = {
   'feed.searchPlaceholder': 'Search repositories',
   'feed.publisherRepositoryOne': '1 repository',
   'feed.publisherRepositories': '{count} repositories',
+  'feed.repositoryLabel': 'Repository',
+  'feed.openRepository': 'Open repository',
+  'feed.openRepositoryNamed': 'Open repository: {name}',
+
   'feed.activity.title': 'Repository activity',
   'feed.activity.new_content': 'New content',
   'feed.activity.documentation': 'Updated documentation',
@@ -217,7 +221,6 @@ const en = {
   'feed.activity.code': 'Code update',
   'feed.activity.filesChanged': '{count} files changed',
   'feed.activity.fileChanged': '1 file changed',
-  'feed.viewImage': 'View image',
 
   'feed.followingMeta': '{publishers} publishers · {repos} repositories',
   'feed.noFollowingTitle': 'You are not following any publishers',
@@ -1825,6 +1828,10 @@ const zh: Dictionary = {
   'feed.searchPlaceholder': '搜索仓库',
   'feed.publisherRepositoryOne': '1 个仓库',
   'feed.publisherRepositories': '{count} 个仓库',
+  'feed.repositoryLabel': '仓库',
+  'feed.openRepository': '打开仓库',
+  'feed.openRepositoryNamed': '打开仓库：{name}',
+
   'feed.activity.title': '仓库动态',
   'feed.activity.new_content': '新内容',
   'feed.activity.documentation': '更新文档',
@@ -1832,7 +1839,6 @@ const zh: Dictionary = {
   'feed.activity.code': '代码更新',
   'feed.activity.filesChanged': '{count} 个文件变更',
   'feed.activity.fileChanged': '1 个文件变更',
-  'feed.viewImage': '查看图片',
 
   'feed.followingMeta': '{publishers} 位发布者 · {repos} 个仓库',
   'feed.noFollowingTitle': '你还没有关注任何发布者',

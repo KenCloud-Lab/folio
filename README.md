@@ -85,6 +85,9 @@ use the full width.
   topics, publishers, repositories. Language/theme and the XINYUJI wordmark + tagline sit after a
   rule at the bottom, without a boxed background.
 - Discover topics filter the feed in place; Following shows the same topic links as search entries.
+- Discover and Following each carry one quiet context line under the tabs. The rule between the feed
+  and the right rail is a page-level divider that reaches both the top and bottom of the viewport,
+  matching the left navigation rule.
 - Feed items are Bluesky-style posts with an X/Twitter-style Repository Preview Card. A fixed 44px
   avatar rail and one content column hold the author row and card; there is no separate repository
   title or description above the card.

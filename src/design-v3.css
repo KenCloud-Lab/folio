@@ -1651,18 +1651,7 @@ a { color: inherit; }
   .publisher-head { margin-top: 0; padding: 0; }
 }
 
-/* Draw the right panel rule as a full-height element, independent of borders. */
 .bfeed-rail { border-left: none; }
-.bfeed-rail::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--color-border);
-  pointer-events: none;
-}
 
 /* Compact sticky repository header with collapsible details. */
 .repo-head {

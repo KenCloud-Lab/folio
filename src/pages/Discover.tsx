@@ -62,6 +62,7 @@ export function DiscoverPage() {
     <div className="bfeed-page">
       <main className="bfeed-main">
         <FeedTabs />
+        <p className="bfeed-context">{t('discover.context')}</p>
 
         {topic ? (
           <div className="bfeed-topic-line">

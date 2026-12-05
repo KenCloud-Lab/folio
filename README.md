@@ -88,6 +88,10 @@ use the full width.
 - Feed items use a human-readable repository title (keeping the owner/slug as secondary metadata),
   a two-line description and an editorial README preview. Images are only shown when the README
   contains a meaningful content image; there is no forced OpenGraph cover.
+- Repository Activity sits between the preview and the optional image. It shows the relative update
+  time from the latest commit, a meaningful commit message, and file/type scale when the data is
+  reliable. Merge, chore, auto-update and technical commit messages are suppressed, leaving only the
+  timestamp; no fake activity is generated.
 - **Following** uses the same feed item component, fed by the publishers you follow and sorted by
   update time, with a one-line context note. It is deliberately separate from the subscription
   library. Its rail suggests publishers and repositories instead of repeating the Discover charts.

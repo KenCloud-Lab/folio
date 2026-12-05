@@ -4,6 +4,8 @@ import {
   ArrowUpRight,
   BookmarkSimple,
   Check,
+  Clock,
+  GitCommit,
   Copy,
   DotsThree,
   Lock,
@@ -18,6 +20,7 @@ import { useSubscribeModal } from './SubscribeDialog'
 import { useToast } from './ui'
 import { getEntitledSubscription } from '../lib/access'
 import { extractMeaningfulImage, extractReadmePreview } from '../lib/text'
+import { getRepositoryActivity } from '../lib/activity'
 
 export function FeedItem({
   repository,
@@ -27,7 +30,7 @@ export function FeedItem({
   onTopicSelect?: (topic: string) => void
 }) {
   const { db, currentUser, userById, subscriptionsForCurrentUser, toggleReadingList, plansForRepository } = useAppStore()
-  const { t, formatRelative, formatCurrency } = useI18n()
+  const { t, formatRelative, formatDate, formatCurrency } = useI18n()
   const { openSubscribe } = useSubscribeModal()
   const { toast } = useToast()
 
@@ -37,6 +40,7 @@ export function FeedItem({
   const inReadingList = db.readingList.some((item) => item.userId === currentUser.id && item.repositoryId === repository.id)
   const displayTitle = repository.displayTitle || repository.name
   const preview = extractReadmePreview(repository.readme, repository.description)
+  const activity = getRepositoryActivity(repository, db.commits)
   const readmeImage = extractMeaningfulImage(repository.readme)
   const [imageFailed, setImageFailed] = useState(false)
   const image = readmeImage && !imageFailed ? readmeImage : null
@@ -89,10 +93,6 @@ export function FeedItem({
         <div className="bfeed-item__byline">
           <Link to={`/publishers/${publisher?.username}`} className="bfeed-item__publisher">{publisher?.name}</Link>
           {sameIdentity ? null : <span className="bfeed-item__handle">@{publisher?.username}</span>}
-          <span className="bfeed-item__dot">·</span>
-          <span className="bfeed-item__time" title={t('reader.updated', { date: formatRelative(repository.updatedAt) })}>
-            {formatRelative(repository.updatedAt)}
-          </span>
         </div>
         <details className="bfeed-item__more">
           <summary aria-label={t('reader.more')} title={t('reader.more')}><DotsThree size={18} weight="bold" /></summary>
@@ -115,7 +115,45 @@ export function FeedItem({
         <h2 className="bfeed-item__title">{displayTitle}</h2>
         {repository.description ? <p className="bfeed-item__desc">{repository.description}</p> : null}
         {preview && !image ? <p className="bfeed-item__excerpt">{preview}</p> : null}
-        {image ? (
+      </Link>
+
+      {activity.date ? (
+        <section className="bfeed-activity" aria-label={t('feed.activity.title')}>
+          <div className="bfeed-activity__top">
+            <span className="bfeed-activity__time" title={formatDate(activity.date, { dateStyle: 'medium', timeStyle: 'short' })}>
+              <Clock size={12} />
+              {t('reader.updatedShort', { date: formatRelative(activity.date) })}
+            </span>
+            <code>{publisher?.username}/{repository.name}</code>
+          </div>
+          {activity.message || activity.kind || activity.filesChanged > 0 || activity.additions > 0 || activity.deletions > 0 ? (
+            <div className="bfeed-activity__line">
+              {activity.message ? (
+                <Link to={`/r/${repository.slug}`} className="bfeed-activity__commit" title={activity.message}>
+                  <GitCommit size={12} />
+                  <span>{activity.message}</span>
+                </Link>
+              ) : null}
+              {activity.kind || activity.filesChanged > 0 || activity.additions > 0 || activity.deletions > 0 ? (
+                <span className="bfeed-activity__meta">
+                  {activity.kind ? <span className={`bfeed-activity__kind bfeed-activity__kind--${activity.kind}`}>{t(`feed.activity.${activity.kind}`)}</span> : null}
+                  {activity.filesChanged > 0 ? (
+                    <span>
+                      {activity.filesChanged === 1
+                        ? t('feed.activity.fileChanged', { count: activity.filesChanged })
+                        : t('feed.activity.filesChanged', { count: activity.filesChanged })}
+                    </span>
+                  ) : null}
+                  {activity.additions > 0 || activity.deletions > 0 ? <span>+{activity.additions} / -{activity.deletions}</span> : null}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {image ? (
+        <Link to={`/r/${repository.slug}`} className="bfeed-item__media-link">
           <img
             className="bfeed-item__media"
             src={image.src}
@@ -124,15 +162,8 @@ export function FeedItem({
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
           />
-        ) : null}
-      </Link>
-
-      <div className="bfeed-item__activity">
-        {repository.commitCount > 0 ? <span>{repository.commitCount} {t('common.commitsShort')}</span> : null}
-        {displayTitle !== repository.name ? (
-          <code>{publisher?.username}/{repository.name}</code>
-        ) : null}
-      </div>
+        </Link>
+      ) : null}
 
       <footer className="bfeed-item__foot">
         <div className="bfeed-item__topics">

@@ -2027,8 +2027,8 @@ html { overflow-y: scroll; }
   max-width: 100%;
   height: auto;
   width: 100%;
-  height: 170px;
-  margin: 10px auto 0;
+  height: 150px;
+  margin: 9px auto 0;
   object-fit: contain;
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -2142,7 +2142,7 @@ html { overflow-y: scroll; }
   border-radius: 3px;
 }
 @media (max-width: 767px) {
-  .bfeed-item__media { height: 150px; }
+  .bfeed-item__media { height: 135px; }
   .bfeed-item__activity { font-size: 10px; }
   .bfeed-item__actions { gap: 9px; }
 }
@@ -2151,3 +2151,65 @@ html { overflow-y: scroll; }
 .bfeed-rail__card .bfeed-search:focus-within { border-color: var(--color-accent); }
 
 .bfeed-context { padding: 8px 0 0; font-size: 10.5px; color: var(--color-text-tertiary); }
+
+/* Repository Activity: a quiet update signal between preview and media. */
+.bfeed-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.bfeed-activity__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.bfeed-activity__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.bfeed-activity__top code {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--color-text-tertiary);
+}
+.bfeed-activity__line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.bfeed-activity__commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bfeed-activity__commit svg { flex: 0 0 auto; color: var(--color-text-tertiary); }
+.bfeed-activity__commit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bfeed-activity__commit:hover { color: var(--color-accent); }
+.bfeed-activity__meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 9.5px; color: var(--color-text-tertiary); }
+.bfeed-activity__kind { font-weight: 550; color: var(--color-text-tertiary); }
+.bfeed-item__media-link { display: block; }
+@media (max-width: 767px) {
+  .bfeed-activity__meta { display: none; }
+  .bfeed-activity__top code { max-width: 48%; }
+}
